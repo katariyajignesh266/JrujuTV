@@ -34,7 +34,7 @@ export function BottomNavBar() {
         {MOBILE_BOTTOM_NAV.map((item) => {
           const isProfile = item.id === 'profile';
           const isActive = isProfile
-            ? pathname.startsWith('/profile') || pathname.startsWith('/auth')
+            ? pathname.startsWith('/profile') || pathname.startsWith('/auth') || pathname.startsWith('/settings')
             : item.href === '/'
             ? pathname === '/'
             : pathname.startsWith(item.href);
@@ -54,7 +54,7 @@ export function BottomNavBar() {
               <Link
                 href={isProfile && role === 'guest' ? '#' : item.href}
                 onClick={handleClick}
-                aria-label={item.label}
+                aria-label={isAuthUser ? 'You' : item.label}
                 aria-current={isActive ? 'page' : undefined}
                 className={cn(
                   'flex flex-col items-center justify-center gap-0.5',

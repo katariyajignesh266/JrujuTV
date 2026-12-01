@@ -1,0 +1,23 @@
+.avatar {
+  --portrait-light: #be7953;
+  --portrait-dark: #8f4437;
+  display: grid;
+  place-items: center;
+  flex: none;
+  height: var(--family-avatar-size, 46px);
+  width: var(--family-avatar-size, 46px);
+  border: 3px solid transparent;
+  border-radius: 50%;
+  background:
+    linear-gradient(145deg, var(--portrait-light), var(--portrait-dark)) padding-box,
+    linear-gradient(150deg, #efcea1, var(--portrait-light) 60%) border-box;
+  color: #fff8eb;
+  font: 500 var(--family-avatar-font, 1.55rem)/1 Georgia, serif;
+  text-shadow: 0 1px 3px #2f172d47;
+  box-shadow: inset 0 0 0 1px #ffecd361;
+}
+
+.avatar[data-tone='1'] { --portrait-light: #997393; --portrait-dark: #62435e; }
+.avatar[data-tone='2'] { --portrait-light: #618779; --portrait-dark: #365c53; }
+.avatar[data-tone='3'] { --portrait-light: #6d859e; --portrait-dark: #40536b; }
+.avatar[data-tone='4'] { --portrait-light: #b97780; --portrait-dark: #814658; }

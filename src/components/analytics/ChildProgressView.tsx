@@ -1,16 +1,22 @@
 'use client';
 
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useId } from 'react';
 import {
+  ArrowLeft,
+  BarChart2,
   Clock,
-  TrendingUp,
+  Sun,
   ChevronDown,
-  ChevronUp,
   Loader2,
+  Tv2,
+  X,
 } from 'lucide-react';
+import { FamilyDialog } from '@/components/shared/FamilyDialog';
+import { FamilyAvatar } from '@/components/shared/FamilyAvatar';
 import { formatWatchDuration } from '@/lib/formatters';
 import { DailyActivityCalendar } from './DailyActivityCalendar';
 import { ChannelBarChart } from './ChannelBarChart';
+import styles from './Progress.module.css';
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 interface ChannelEntry {
@@ -34,38 +40,38 @@ interface ChildProgressViewProps {
   accessToken: string;
 }
 
-// ─── Helpers ─────────────────────────────────────────────────────────────────
-function supabaseUrl() {
-  return process.env.NEXT_PUBLIC_SUPABASE_URL ?? '';
+interface ProgressDialogProps extends ChildProgressViewProps {
+  title: string;
+  subtitle: string;
+  avatarIndex?: number;
+  onBack?: () => void;
+  onClose: () => void;
 }
 
-function efUrl(name: string) {
-  return `${supabaseUrl()}/functions/v1/${name}`;
-}
-
-function StatChip({
-  icon: Icon,
-  label,
-  value,
-  loading,
-}: {
-  icon: React.ElementType;
-  label: string;
-  value: string;
-  loading: boolean;
-}) {
+export function ProgressDialog({ title, subtitle, childId, accessToken, avatarIndex, onBack, onClose }: ProgressDialogProps) {
+  const titleId = useId();
   return (
-    <div className="flex-1 p-3.5 rounded-2xl bg-neutral-50 dark:bg-neutral-800/60 border border-neutral-200 dark:border-neutral-700 text-center shadow-xs">
-      <div className="h-8 w-8 rounded-xl bg-red-50 dark:bg-red-950/40 text-red-600 dark:text-red-400 flex items-center justify-center mx-auto mb-1.5 shadow-2xs">
-        <Icon size={16} />
+    <FamilyDialog labelledBy={titleId} onClose={onClose} className={styles.dialog}>
+      <header className={styles.header}>
+        {onBack && (
+          <button type="button" className={styles.iconButton} onClick={onBack} aria-label="Back to Manage Children">
+            <ArrowLeft size={18} />
+          </button>
+        )}
+        {avatarIndex !== undefined ? <FamilyAvatar name={title} index={avatarIndex} /> :
+          <span className={styles.headerMark} aria-hidden><BarChart2 size={23} /></span>}
+        <div className={styles.identity}>
+          <h2 id={titleId}>{title}</h2>
+          <p>{subtitle}</p>
+        </div>
+        <button type="button" className={styles.iconButton} onClick={onClose} aria-label={onBack ? 'Close child activity' : 'Close Your Progress'}>
+          <X size={18} />
+        </button>
+      </header>
+      <div className={styles.scrollBody}>
+        <ChildProgressView childId={childId} accessToken={accessToken} />
       </div>
-      <p className="text-[10px] text-neutral-500 dark:text-neutral-400 uppercase tracking-wider font-bold">{label}</p>
-      {loading ? (
-        <div className="h-6 w-14 mx-auto mt-1 rounded-md bg-neutral-200 dark:bg-neutral-700 animate-pulse" />
-      ) : (
-        <p className="font-extrabold text-neutral-900 dark:text-white text-fluid-base mt-0.5 tracking-tight">{value}</p>
-      )}
-    </div>
+    </FamilyDialog>
   );
 }
 
@@ -82,6 +88,7 @@ export function ChildProgressView({ childId, accessToken }: ChildProgressViewPro
   const [showAllChannels, setShowAllChannels] = useState(false);
   const [allChannels, setAllChannels] = useState<ChannelEntry[] | null>(null);
   const [allChannelsLoading, setAllChannelsLoading] = useState(false);
+  const [allChannelsError, setAllChannelsError] = useState(false);
 
   const authHeaders: Record<string, string> = {
     'Content-Type': 'application/json',
@@ -125,14 +132,9 @@ export function ChildProgressView({ childId, accessToken }: ChildProgressViewPro
   }, [childId, accessToken, summaryRetry]);
 
   // ── All-channels fetch ────────────────────────────────────────────────────
-  const handleToggleAllChannels = async () => {
-    if (showAllChannels) {
-      setShowAllChannels(false);
-      return;
-    }
-    setShowAllChannels(true);
-    if (allChannels !== null) return; // already loaded
+  const fetchAllChannels = async () => {
     setAllChannelsLoading(true);
+    setAllChannelsError(false);
     try {
       const res = await fetch('/api/watch-channels', {
         method: 'POST',
@@ -140,12 +142,18 @@ export function ChildProgressView({ childId, accessToken }: ChildProgressViewPro
         body: JSON.stringify({ child_id: childId }),
       });
       const data = await res.json().catch(() => null);
-      if (res.ok && data) setAllChannels(data.channels ?? []);
+      if (res.ok && Array.isArray(data?.channels)) setAllChannels(data.channels);
+      else setAllChannelsError(true);
     } catch {
-      // fail silently — user can retry by tapping again
+      setAllChannelsError(true);
     } finally {
       setAllChannelsLoading(false);
     }
+  };
+
+  const handleToggleAllChannels = () => {
+    setShowAllChannels(!showAllChannels);
+    if (!showAllChannels && !allChannels && !allChannelsLoading) void fetchAllChannels();
   };
 
   const displayedChannels = showAllChannels
@@ -153,79 +161,53 @@ export function ChildProgressView({ childId, accessToken }: ChildProgressViewPro
     : (summary?.top_channels ?? []);
 
   return (
-    <div className="space-y-5 pb-4">
-      {/* ── Header Stats ──────────────────────────────────────────────────── */}
-      <div className="flex gap-3">
-        <StatChip
-          icon={Clock}
-          label="Total watched"
-          value={formatWatchDuration(summary?.lifetime_seconds ?? 0)}
-          loading={summaryLoading}
-        />
-        <StatChip
-          icon={TrendingUp}
-          label="Today"
-          value={formatWatchDuration(summary?.today_seconds ?? 0)}
-          loading={summaryLoading}
-        />
-      </div>
+    <div className={styles.overview}>
+      <dl className={styles.metrics} aria-label="Watch time" aria-busy={summaryLoading}>
+        {[
+          { label: 'Total watched', icon: Clock, seconds: summary?.lifetime_seconds },
+          { label: 'Today', icon: Sun, seconds: summary?.today_seconds },
+        ].map(({ label, icon: Icon, seconds }) => (
+          <div key={label} className={styles.metric}>
+            <dt><Icon size={17} aria-hidden /> {label}</dt>
+            <dd>{summaryLoading ? <span className={styles.metricPlaceholder} aria-label="Loading" /> :
+              seconds == null ? '—' : formatWatchDuration(seconds)}</dd>
+          </div>
+        ))}
+      </dl>
 
-
-      {/* ── Top Channels Graph ────────────────────────────────────────────── */}
-      <div>
-        <div className="flex items-center justify-between mb-3">
-          <h3 className="font-semibold text-fluid-base text-content-primary flex items-center gap-1.5">
-            <TrendingUp size={15} className="text-brand-primary" />
-            Top Channels
-          </h3>
+      <section className={styles.card} aria-label="Top Channels">
+        <div className={styles.sectionHeading}>
+          <h3><Tv2 size={18} aria-hidden />Top Channels</h3>
           {(summary?.total_channel_count ?? 0) > 5 && (
-            <button
-              type="button"
-              onClick={handleToggleAllChannels}
-              className="text-[11px] font-semibold text-brand-primary flex items-center gap-0.5 hover:opacity-75 transition-opacity"
-            >
-              {showAllChannels ? (
-                <>Show Less <ChevronUp size={12} /></>
-              ) : (
-                <>View All ({summary?.total_channel_count}) <ChevronDown size={12} /></>
-              )}
+            <button type="button" aria-expanded={showAllChannels} onClick={handleToggleAllChannels} className={styles.expandButton}>
+              {showAllChannels ? 'Show less' : `View all (${summary!.total_channel_count})`}
+              <ChevronDown size={14} aria-hidden />
             </button>
           )}
         </div>
-
         {summaryLoading ? (
-          <div className="space-y-2.5">
-            {[1, 2, 3].map((i) => (
-              <div key={i} className="h-9 rounded-xl bg-surface-secondary animate-pulse" />
-            ))}
+          <div role="status" aria-label="Loading channels" className={styles.skeletonList}>
+            {[1, 2, 3].map((i) => <span key={i} />)}
           </div>
         ) : summaryError ? (
-          <div role="alert" className="text-fluid-sm text-content-secondary text-center py-4 space-y-1">
+          <div role="alert" className={styles.status}>
             <p>{summaryError}</p>
-            <button
-              type="button"
-              onClick={() => setSummaryRetry((n) => n + 1)}
-              className="text-brand-primary font-semibold underline"
-            >
-              Retry
-            </button>
+            <button type="button" onClick={() => setSummaryRetry((n) => n + 1)}>Retry</button>
           </div>
         ) : displayedChannels.length === 0 ? (
-          <p className="text-fluid-sm text-content-disabled text-center py-4">
-            No channels watched yet
-          </p>
+          <p className={styles.status}>No channels watched yet.</p>
         ) : (
           <>
             <ChannelBarChart bars={displayedChannels} />
-            {allChannelsLoading && (
-              <div className="flex items-center justify-center py-3">
-                <Loader2 size={16} className="animate-spin text-brand-primary" />
-              </div>
+            {showAllChannels && allChannelsLoading && (
+              <div role="status" aria-label="Loading all channels" className={styles.status}><Loader2 size={18} className="animate-spin" /></div>
+            )}
+            {showAllChannels && allChannelsError && (
+              <div role="alert" className={styles.status}>Couldn’t load all channels. <button type="button" onClick={fetchAllChannels}>Retry</button></div>
             )}
           </>
         )}
-      </div>
-
+      </section>
       <DailyActivityCalendar childId={childId} accessToken={accessToken} />
     </div>
   );

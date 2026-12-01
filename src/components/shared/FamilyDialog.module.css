@@ -1,0 +1,33 @@
+.dialog {
+  --dialog-gutter: clamp(10px, 3vw, 24px);
+  position: fixed;
+  inset: var(--dialog-top, 0px) 0 var(--dialog-bottom, 0px);
+  width: min(520px, calc(100% - 2 * var(--dialog-gutter)));
+  max-width: none;
+  max-height: calc(var(--dialog-height, 100dvh) - max(var(--dialog-gutter), env(safe-area-inset-top)) - max(var(--dialog-gutter), env(safe-area-inset-bottom)));
+  margin: auto;
+  padding: 0;
+  flex-direction: column;
+  overflow: hidden;
+  border: 1px solid var(--family-line);
+  border-radius: 25px;
+  background: var(--family-panel);
+  color: var(--family-ink);
+  box-shadow: 0 30px 90px -18px #1b0e21a3;
+  overscroll-behavior: contain;
+}
+
+.dialog[open] { display: flex; }
+
+.dialog::backdrop {
+  background: rgba(26, 15, 27, .56);
+  backdrop-filter: blur(5px);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .dialog[open] { animation: enter .18s ease-out both; }
+  @keyframes enter {
+    from { opacity: 0; transform: translateY(6px); }
+    to { opacity: 1; transform: translateY(0); }
+  }
+}

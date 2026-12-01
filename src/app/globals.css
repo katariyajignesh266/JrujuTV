@@ -6,6 +6,16 @@
 
 /* ─── Design Tokens ─────────────────────────────────────────── */
 :root {
+  --family-paper: #f8f4ef;
+  --family-panel: #fffcf8;
+  --family-ink: #35252d;
+  --family-muted: #6c5d63;
+  --family-line: #e4d9d2;
+  --family-accent: #a43d2e;
+  --family-soft: #f4e8de;
+  --family-gold: #eabb7e;
+  --family-shadow: 0 7px 24px -17px rgba(63, 34, 44, .35);
+
   --color-brand-primary:   #E53935;
   --color-brand-secondary: #FF8F00;
   --color-brand-tertiary:  #7C4DFF;
@@ -37,6 +47,16 @@
 }
 
 .dark {
+  --family-paper: #1c171e;
+  --family-panel: #282029;
+  --family-ink: #fbf2eb;
+  --family-muted: #d1bdc6;
+  --family-line: #4b3c45;
+  --family-accent: #ffb298;
+  --family-soft: #3c2e32;
+  --family-gold: #eabb7e;
+  --family-shadow: 0 7px 24px -17px rgba(0, 0, 0, .7);
+
   --color-bg-primary:    #080810;
   --color-bg-secondary:  #10101E;
   --color-bg-elevated:   #18182A;

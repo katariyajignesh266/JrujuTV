@@ -136,8 +136,13 @@ try {
     assert.equal(new Headers(options.headers).get('authorization'),'Bearer fixture-viewer');
     requests.push(url.pathname);
     if (url.pathname.endsWith('/child-activity')) return Response.json({visits:[{starts}]});
-    if (url.pathname.endsWith('/videos')) return Response.json(catalog.filter(video =>
-      ['youtube_video_id','title'].some(k=>url.searchParams.get(k)?.includes(JSON.stringify(video[k])))));
+    if (url.pathname.endsWith('/videos')) {
+      const column = url.searchParams.has('youtube_video_id') ? 'youtube_video_id' : 'title';
+      const filter = url.searchParams.get(column);
+      assert.match(filter, /^in\.\(.*\)$/);
+      const values = filter.slice(4, -1).split(',');
+      return Response.json(catalog.filter(video => values.includes(video[column])));
+    }
     assert.equal(url.pathname,'/rest/v1/watch_sessions');
     assert.equal(url.searchParams.get('child_id'),'eq.'+child);
     return Response.json([{video_id:catalog[0].id,absolute_position:37,progress_percent:42}]);
