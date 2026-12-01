@@ -3,10 +3,11 @@
 import { useState, useEffect, useRef, useCallback } from 'react';
 import Link from 'next/link';
 import { PageShell } from '@/components/layout/PageShell';
+import { FeedPullToRefresh } from '@/components/video/FeedPullToRefresh';
 import { VideoCard, VideoCardSkeleton } from '@/components/cards/VideoCard';
 import { VirtualizedVideoGrid } from '@/components/video/VirtualizedVideoGrid';
 import { EmptyState } from '@/components/shared/EmptyState';
-import { Tv2, Plus, Loader2, RefreshCw, Shuffle, Sparkles, AlertCircle } from 'lucide-react';
+import { Tv2, Plus, Loader2, RefreshCw, Sparkles, AlertCircle } from 'lucide-react';
 import { useAuthStore } from '@/store/authStore';
 import { useMediaQuery } from '@/hooks/useMediaQuery';
 import { Video } from '@/types/content';
@@ -18,40 +19,27 @@ export default function HomePage() {
   const [videos, setVideos] = useState<Video[]>([]);
   const [loading, setLoading] = useState(true);
   const [loadingMore, setLoadingMore] = useState(false);
-  const [page, setPage] = useState(1);
   const [hasMore, setHasMore] = useState(false);
   const [allChannelsSynced, setAllChannelsSynced] = useState(true);
   const [activeCategory, setActiveCategory] = useState('All');
   const [fetchError, setFetchError] = useState<string | null>(null);
 
-  // Session-stable shuffle seed: persistent within the browser session, fresh on new tab/session
-  const [seed, setSeed] = useState<number>(() => {
-    if (typeof window !== 'undefined') {
-      const stored = sessionStorage.getItem('jruju_feed_seed');
-      if (stored) return parseInt(stored, 10);
-      const generated = Math.floor(Math.random() * 1000000);
-      sessionStorage.setItem('jruju_feed_seed', generated.toString());
-      return generated;
-    }
-    return 42;
-  });
-
   const nextCursorRef = useRef<string | null>(null);
   const pageRef = useRef(1);
-  const seedRef = useRef(seed);
 
   const fetchFeed = useCallback(
     async (
       pageNum: number = 1,
       append: boolean = false,
-      currentSeed: number = seedRef.current,
       cursor: string | null = null
     ) => {
       try {
         if (pageNum === 1) setLoading(true);
         else setLoadingMore(true);
 
-        let url = `/api/feed/home?page=${pageNum}&pageSize=20&seed=${currentSeed}`;
+        // A new document gets a new shuffle. Pagination and client-side navigation reuse its seed.
+        const seed = Math.floor(window.performance.timeOrigin);
+        let url = `/api/feed/home?page=${pageNum}&pageSize=20&seed=${seed}`;
         if (cursor) {
           url += `&cursor=${encodeURIComponent(cursor)}`;
         }
@@ -76,7 +64,6 @@ export default function HomePage() {
           setHasMore(Boolean(data.hasMore));
           setAllChannelsSynced(data.allChannelsSynced !== false);
           nextCursorRef.current = data.nextCursor || null;
-          setPage(pageNum);
           pageRef.current = pageNum;
           setFetchError(null);
         }
@@ -92,30 +79,18 @@ export default function HomePage() {
   );
 
   useEffect(() => {
-    seedRef.current = seed;
-  }, [seed]);
-
-  useEffect(() => {
     if (initialized) {
       nextCursorRef.current = null;
-      fetchFeed(1, false, seed, null);
+      fetchFeed();
     }
-  }, [initialized, seed, fetchFeed]);
+  }, [initialized, fetchFeed]);
 
   const handleLoadMore = useCallback(() => {
     if (loadingMore || !hasMore) return;
     setFetchError(null);
     const nextPage = pageRef.current + 1;
-    fetchFeed(nextPage, true, seedRef.current, nextCursorRef.current);
+    fetchFeed(nextPage, true, nextCursorRef.current);
   }, [loadingMore, hasMore, fetchFeed]);
-
-  const handleRefresh = () => {
-    const newSeed = Math.floor(Math.random() * 1000000);
-    if (typeof window !== 'undefined') {
-      sessionStorage.setItem('jruju_feed_seed', newSeed.toString());
-    }
-    setSeed(newSeed);
-  };
 
   // Filter by category chip with smart stem matching (e.g. Stories -> Story, Bhajans -> Bhajan)
   const filteredVideos =
@@ -146,17 +121,8 @@ export default function HomePage() {
 
   return (
     <PageShell>
-      <div className="space-y-4 pb-16">
-        {/* Category Navigation + Labelled Shuffle */}
-        <div className="flex items-center gap-2">
-          <CategoryChips
-            activeCategory={activeCategory}
-            onSelect={setActiveCategory}
-            onShuffle={handleRefresh}
-            isShuffling={loading}
-            showShuffle={videos.length > 0}
-          />
-        </div>
+      <FeedPullToRefresh>
+        <CategoryChips activeCategory={activeCategory} onSelect={setActiveCategory} />
 
         {/* Video Feed */}
         <section aria-label="Videos feed" className="space-y-5">
@@ -185,7 +151,7 @@ export default function HomePage() {
                 </div>
                 <button
                   type="button"
-                  onClick={() => fetchFeed(1, false, seedRef.current, null)}
+                  onClick={() => fetchFeed()}
                   className="inline-flex items-center gap-2 min-h-[44px] px-5 py-2.5 rounded-xl text-sm font-semibold bg-[#b43d2d] text-white hover:bg-[#9b3024] active:scale-95 transition-all"
                 >
                   <RefreshCw size={15} />
@@ -230,7 +196,7 @@ export default function HomePage() {
                     No {activeCategory} videos right now
                   </h2>
                   <p className="text-sm text-[var(--color-text-secondary)]">
-                    None of the currently loaded videos match &ldquo;{activeCategory}&rdquo;. Show all videos or shuffle for a fresh mix.
+                    None of the currently loaded videos match &ldquo;{activeCategory}&rdquo;. Refresh the page for a new mix.
                   </p>
                 </div>
                 <div className="flex flex-wrap items-center justify-center gap-2.5 pt-1">
@@ -240,14 +206,6 @@ export default function HomePage() {
                     className="inline-flex items-center gap-2 min-h-[44px] px-5 py-2.5 rounded-xl text-sm font-semibold bg-[#b43d2d] text-white hover:bg-[#9b3024] active:scale-95 transition-all"
                   >
                     <span>Show All Videos</span>
-                  </button>
-                  <button
-                    type="button"
-                    onClick={handleRefresh}
-                    className="inline-flex items-center gap-2 min-h-[44px] px-4 py-2.5 rounded-xl text-sm font-semibold bg-[var(--color-bg-secondary)] border border-[var(--color-border)] text-[var(--color-text-primary)] hover:border-red-400/50 active:scale-95 transition-all"
-                  >
-                    <Shuffle size={15} />
-                    <span>Shuffle Feed</span>
                   </button>
                 </div>
               </div>
@@ -341,7 +299,7 @@ export default function HomePage() {
             </div>
           )}
         </section>
-      </div>
+      </FeedPullToRefresh>
     </PageShell>
   );
 }
@@ -360,15 +318,9 @@ const CATEGORY_EMOJIS: Record<string, string> = {
 function CategoryChips({
   activeCategory,
   onSelect,
-  onShuffle,
-  isShuffling,
-  showShuffle,
 }: {
   activeCategory: string;
   onSelect: (cat: string) => void;
-  onShuffle: () => void;
-  isShuffling: boolean;
-  showShuffle: boolean;
 }) {
   const categories = ['All', 'Bhajans', 'Stories', 'Education', 'Cartoons', 'Nature', 'Festivals', 'Yoga'];
 
@@ -409,27 +361,6 @@ function CategoryChips({
             </li>
           );
         })}
-
-        {showShuffle && (
-          <li className="shrink-0 ml-auto md:ml-1">
-            <button
-              type="button"
-              onClick={onShuffle}
-              disabled={isShuffling}
-              className={cn(
-                'min-h-[38px] px-3.5 py-1.5 rounded-full text-[12.5px] font-semibold transition-all duration-200 whitespace-nowrap flex items-center gap-1.5',
-                'bg-[var(--color-bg-secondary)] border border-[var(--color-border)]',
-                'text-[var(--color-text-primary)] hover:border-[#903d30]/50 dark:hover:border-[#f2b59a]/50',
-                'focus-visible:ring-2 focus-visible:ring-red-500/60 active:scale-95',
-                isShuffling && 'opacity-60'
-              )}
-              title="Shuffle feed"
-            >
-              <Shuffle size={13} className={cn('text-[#903d30] dark:text-[#f2b59a]', isShuffling && 'animate-spin')} />
-              <span>Shuffle</span>
-            </button>
-          </li>
-        )}
       </ul>
     </nav>
   );
