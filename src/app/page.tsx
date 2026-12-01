@@ -139,7 +139,7 @@ export default function HomePage() {
         });
 
   // Mobile (<768px): give the first video a hero slot so viewers have a clear starting point,
-  // followed by a 2-column grid to compare videos at a glance.
+  // followed by a 1-column grid up to 767px (switching directly to 3+ columns at >=768px).
   const showMobileHero = !isDesktop && filteredVideos.length > 0;
   const heroVideo = showMobileHero ? filteredVideos[0] : null;
   const gridVideos = showMobileHero ? filteredVideos.slice(1) : filteredVideos;
@@ -167,7 +167,7 @@ export default function HomePage() {
                 <VideoCardSkeleton count={1} layout="hero" />
               </div>
               {/* Responsive Grid Skeleton */}
-              <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-3 md:gap-4 lg:gap-5 gap-y-5">
+              <div className="grid grid-cols-1 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-3 md:gap-4 lg:gap-5 gap-y-5">
                 <VideoCardSkeleton count={10} />
               </div>
             </div>
@@ -269,7 +269,7 @@ export default function HomePage() {
                 </div>
               )}
 
-              {/* Remaining Videos in 2-col Mobile / 3-6 col Desktop Virtualized Grid */}
+              {/* Remaining Videos in 1-col Mobile / 3-6 col Desktop Virtualized Grid */}
               {gridVideos.length > 0 && (
                 <VirtualizedVideoGrid
                   videos={gridVideos}

@@ -278,7 +278,7 @@ export default function ChannelDetailPage({
           </div>
 
           {loading ? (
-            <div className="-mx-3 sm:-mx-4 md:mx-0 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 2xl:grid-cols-5 gap-0 sm:gap-4 gap-y-6">
+            <div className="md:mx-0 grid grid-cols-1 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-3 md:gap-4 lg:gap-5 gap-y-5 md:gap-y-6">
               <VideoCardSkeleton count={8} />
             </div>
           ) : videos.length === 0 && syncStatus === 'complete' ? (

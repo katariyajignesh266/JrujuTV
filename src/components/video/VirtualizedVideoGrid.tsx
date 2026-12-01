@@ -67,47 +67,51 @@ export function VirtualizedVideoGrid({
     function calcColumnsFromWidth(width: number) {
       setIsDesktopLayout(window.innerWidth >= 768);
 
+      // Mobile (<768px): always single column (no 2-column layout)
       if (window.innerWidth < 768) {
-        return width >= 300 ? 2 : 1;
+        return 1;
       }
 
-      // Desktop/tablet container width-based responsive column calculation:
-      // Minimum comfortable card width is ~260px-280px.
-      // Gap is ~16px-20px.
+      // Desktop/tablet (>=768px): start at 3 columns and scale up by container width
       if (width >= 1700) {
         return 6;
       } else if (width >= 1350) {
         return 5;
       } else if (width >= 1020) {
         return 4;
-      } else if (width >= 620) {
-        return 3;
-      } else if (width >= 400) {
-        return 2;
       } else {
-        return 1;
+        return 3;
       }
     }
+
+    const updateLayout = (width?: number) => {
+      const measuredWidth = width ?? el.getBoundingClientRect().width;
+      if (measuredWidth > 0) {
+        setColumns(calcColumnsFromWidth(measuredWidth));
+      }
+    };
 
     const ro = new ResizeObserver((entries) => {
       for (const entry of entries) {
         const cr = entry.contentRect;
         if (cr.width > 0) {
-          const nextCols = calcColumnsFromWidth(cr.width);
-          setColumns(nextCols);
+          updateLayout(cr.width);
         }
       }
     });
 
     ro.observe(el);
 
-    // Initial check
-    const initialWidth = el.getBoundingClientRect().width;
-    if (initialWidth > 0) {
-      setColumns(calcColumnsFromWidth(initialWidth));
-    }
+    const handleWindowResize = () => updateLayout();
+    window.addEventListener('resize', handleWindowResize);
 
-    return () => ro.disconnect();
+    // Initial check
+    updateLayout();
+
+    return () => {
+      ro.disconnect();
+      window.removeEventListener('resize', handleWindowResize);
+    };
   }, []);
 
   // Split flat video list into rows of `columns` items
@@ -122,10 +126,9 @@ export function VirtualizedVideoGrid({
   // Dynamic row height estimation based on column count
   const estimatedRowHeight = useMemo(() => {
     if (columns === 1) return 320;
-    if (columns === 2 && !isDesktopLayout) return 215;
     if (columns >= 4) return 300;
     return 330;
-  }, [columns, isDesktopLayout]);
+  }, [columns]);
 
   // 1. Desktop virtualizer (mounts to <main id="main-content"> scroll container)
   const elementVirtualizer = useVirtualizer({
