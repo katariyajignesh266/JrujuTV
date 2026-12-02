@@ -73,68 +73,26 @@ export async function addChannel(preview: ChannelPreview, category = 'All'): Pro
 
 export async function syncChannel(
   channelId: string,
-  isIncrementalRefresh: boolean = false
+  isIncrementalRefresh = false,
 ): Promise<{
-  success: boolean;
   complete: boolean;
-  mode?: string;
-  videosSyncedThisInvocation?: number;
   syncedVideoCount?: number;
   totalVideoCount?: number;
-  hasMore?: boolean;
+  shortsCount?: number;
 }> {
-  const supabase = createClient();
-  const {
-    data: { session },
-  } = await supabase.auth.getSession();
-  const token = session?.access_token;
-
-  if (!token) {
-    throw new Error('Not authenticated');
+  const body = { channelId, isIncrementalRefresh };
+  const response = await fetch('/api/channels/sync', {
+    method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body),
+  }).catch(() => null);
+  if (response) {
+    const data = await response.json();
+    if (response.ok) return data;
+    if (data.code !== 'WORKER_UNAVAILABLE') throw new Error(data.error || 'Could not sync channel.');
   }
-
-  const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
-  const body = JSON.stringify({ channelId, isIncrementalRefresh });
-
-  try {
-    const res = await fetch(`${supabaseUrl}/functions/v1/sync-channel`, {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        Authorization: `Bearer ${token}`,
-      },
-      body,
-    });
-
-    const data = await res.json();
-    if (res.ok) {
-      return data;
-    }
-    if (data?.error) {
-      throw new Error(data.error);
-    }
-  } catch (err: any) {
-    if (err.message && !err.message.includes('fetch') && !err.message.includes('network')) {
-      throw err;
-    }
-  }
-
-  // Fallback to internal route
-  const localRes = await fetch('/api/channels/sync', {
-    method: 'POST',
-    headers: {
-      'Content-Type': 'application/json',
-      Authorization: `Bearer ${token}`,
-    },
-    body,
-  });
-
-  const localData = await localRes.json();
-  if (!localRes.ok) {
-    throw new Error(localData.error || 'Failed to sync channel');
-  }
-
-  return localData;
+  // Installations with the YouTube key only in Supabase use their Edge worker.
+  const { data, error } = await createClient().functions.invoke('sync-channel', { body });
+  if (error || !data?.success) throw new Error('Could not sync channel.');
+  return data;
 }
 
 export async function getChannels(parentId?: string): Promise<Channel[]> {

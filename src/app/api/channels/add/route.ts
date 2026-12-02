@@ -2,6 +2,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { createClient } from '@/lib/supabase/server';
 import { categoryLabel, maxCategoryLength } from '@/lib/channelCategories';
+import { importChannelUploads } from '@/lib/channelImport';
 
 export async function POST(req: NextRequest) {
   try {
@@ -49,6 +50,9 @@ export async function POST(req: NextRequest) {
         is_active: true,
         ...(category !== 'All' && { category_name: category }),
         total_video_count: video_count,
+        sync_status: 'pending',
+        synced_video_count: 0,
+        sync_page_token: null,
       })
       .select()
       .single();
@@ -60,8 +64,16 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: insertError.message }, { status: 500 });
     }
 
-    // The shared import queue resumes from this row on any parent screen.
-    return NextResponse.json({ success: true, channel, syncStatus: 'pending', videosSynced: 0 }, { status: 201 });
+    let saved = channel;
+    try {
+      saved = await importChannelUploads(supabase, channel, 'initial');
+    } catch {
+      // The channel is already saved. The parent import queue retries from its last committed page.
+      const { data } = await supabase.from('channels').select('*').eq('id', channel.id).maybeSingle();
+      if (data) saved = data;
+    }
+    return NextResponse.json({ success: true, channel: saved, syncStatus: saved.sync_status,
+      videosSynced: saved.synced_video_count }, { status: 201 });
   } catch (err: any) {
     return NextResponse.json({ error: err.message || 'Failed to add channel' }, { status: 500 });
   }

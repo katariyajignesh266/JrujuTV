@@ -1,15 +1,15 @@
 // src/app/channels/[channelId]/page.tsx
 'use client';
 
-import { use, useEffect, useState, useRef, useCallback } from 'react';
+import { use } from 'react';
 import Link from 'next/link';
 import { ArrowLeft, RefreshCw, Tv2, Loader2, Clock, CheckCircle2 } from 'lucide-react';
 import { PageShell } from '@/components/layout/PageShell';
 import { VideoCardSkeleton } from '@/components/cards/VideoCard';
 import { VirtualizedVideoGrid } from '@/components/video/VirtualizedVideoGrid';
 import { useAuthStore } from '@/store/authStore';
-import { Channel, Video } from '@/types/content';
-import { syncChannel } from '@/lib/api/channels';
+import { useParentChannelImports } from '@/components/channels/ParentChannelsProvider';
+import { useChannelVideos } from '@/components/channels/useChannelVideos';
 import { cn } from '@/lib/cn';
 
 import { formatCompactNumber } from '@/lib/formatters';
@@ -20,107 +20,24 @@ export default function ChannelDetailPage({
   params: Promise<{ channelId: string }>;
 }) {
   const { channelId } = use(params);
+  return <ChannelDetail key={channelId} channelId={channelId} />;
+}
+
+function ChannelDetail({ channelId }: { channelId: string }) {
   const { role } = useAuthStore();
-
-  const [channel, setChannel] = useState<Channel | null>(null);
-  const [videos, setVideos] = useState<Video[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [loadingMore, setLoadingMore] = useState(false);
-  const [hasMore, setHasMore] = useState(false);
-  const [isSyncing, setIsSyncing] = useState(false);
-  const [fetchError, setFetchError] = useState<string | null>(null);
-
-  const pageRef = useRef(1);
-  const nextCursorRef = useRef<{ published_at: string; id: string } | null>(null);
-
-  const fetchChannelVideos = useCallback(
-    async (
-      pageNum: number = 1,
-      append: boolean = false,
-      cursor: { published_at: string; id: string } | null = null
-    ) => {
-      try {
-        if (pageNum === 1) setLoading(true);
-        else setLoadingMore(true);
-
-        // Pure keyset URL — no page number fallback
-        let url = `/api/channels/${channelId}/videos?pageSize=20`;
-        if (cursor) {
-          url += `&cursor_published_at=${encodeURIComponent(cursor.published_at)}&cursor_id=${encodeURIComponent(cursor.id)}`;
-        }
-
-        const res = await fetch(url);
-        const data = await res.json();
-
-        if (data.channel) setChannel(data.channel);
-
-        if (append) {
-          setVideos((prev) => {
-            const existingIds = new Set(prev.map((v) => v.id));
-            const newItems = (data.videos || []).filter((v: Video) => !existingIds.has(v.id));
-            return [...prev, ...newItems];
-          });
-        } else {
-          setVideos(data.videos || []);
-        }
-
-        setHasMore(Boolean(data.hasMore));
-        nextCursorRef.current = data.nextCursor || null;
-        pageRef.current = pageNum;
-        setFetchError(null);
-      } catch (err: any) {
-        console.error('Failed to load channel videos:', err);
-        setFetchError(err?.message || 'Failed to load videos. Tap to retry.');
-      } finally {
-        setLoading(false);
-        setLoadingMore(false);
-      }
-    },
-    [channelId]
-  );
-
-  useEffect(() => {
-    if (channelId) {
-      nextCursorRef.current = null;
-      pageRef.current = 1;
-      fetchChannelVideos(1, false, null);
-    }
-  }, [channelId, fetchChannelVideos]);
-
-  // Pagination callback — triggered by VirtualizedVideoGrid's built-in
-  // scroll-position-aware detection when the user approaches the end of loaded content
-  const handleLoadMore = useCallback(() => {
-    if (loadingMore || !hasMore) return;
-    setFetchError(null);
-    const nextPage = pageRef.current + 1;
-    fetchChannelVideos(nextPage, true, nextCursorRef.current);
-  }, [loadingMore, hasMore, fetchChannelVideos]);
-
-  const handleManualSync = async () => {
-    if (!channel) return;
-    setIsSyncing(true);
-    try {
-      // Incremental if already complete, full-resume if still in progress
-      const isIncremental = channel.sync_status === 'complete';
-      await syncChannel(channel.id, isIncremental);
-      nextCursorRef.current = null;
-      pageRef.current = 1;
-      await fetchChannelVideos(1, false, null);
-    } catch (err) {
-      console.error('Sync failed:', err);
-    } finally {
-      setIsSyncing(false);
-    }
-  };
-
-  // Derive three-state end-of-channel condition
-  const syncStatus = channel?.sync_status ?? 'complete'; // default to 'complete' for legacy rows without column
-  const syncedCount = channel?.synced_video_count ?? 0;
-  const totalCount = channel?.total_video_count ?? channel?.video_count ?? 0;
+  const imports = useParentChannelImports();
+  const progress = imports?.progress[channelId];
+  const { channel, videos, loading, loadingMore, fetchError, hasMore, canLoadMore, loadMore, retry } = useChannelVideos(channelId);
+  const syncStatus = channel?.sync_status;
+  const isSyncing = progress?.phase === 'importing' || progress?.phase === 'retrying' || progress?.phase === 'refreshing';
+  const syncInterrupted = progress?.phase === 'paused' || progress?.phase === 'failed';
+  const syncedCount = progress?.synced ?? channel?.synced_video_count ?? 0;
+  const totalCount = channel?.total_video_count || channel?.video_count || 0;
   const isImporting = syncStatus === 'pending' || syncStatus === 'in_progress';
   const importPercent = totalCount > 0 ? Math.min(100, Math.round((syncedCount / totalCount) * 100)) : 0;
-  const isGenuineEnd = !hasMore && !loading && videos.length > 0 && syncStatus === 'complete';
-  const isImportingEnd = !hasMore && !loading && videos.length > 0 && isImporting;
+  const atBoundary = !hasMore && !loading && !loadingMore && !fetchError && videos.length > 0;
+  const isGenuineEnd = atBoundary && syncStatus === 'complete';
+  const isImportingEnd = atBoundary && isImporting && !syncInterrupted;
 
   return (
     <PageShell>
@@ -140,10 +57,10 @@ export default function ChannelDetailPage({
             <span>All Channels</span>
           </Link>
 
-          {channel && role === 'parent' && (
+          {channel && imports && role === 'parent' && (
             <button
               type="button"
-              onClick={handleManualSync}
+              onClick={() => imports.sync(channel)}
               disabled={isSyncing}
               className={cn(
                 'inline-flex items-center gap-2 min-h-[40px] px-4 py-2 rounded-full text-xs sm:text-sm font-semibold',
@@ -210,9 +127,9 @@ export default function ChannelDetailPage({
                 <p className="text-xs sm:text-sm text-[var(--color-text-secondary)] font-medium">
                   {channel.subscriber_count > 0 &&
                     `${formatCompactNumber(channel.subscriber_count)} subscribers`}
-                  {channel.subscriber_count > 0 && channel.video_count > 0 && ' · '}
-                  {channel.video_count > 0 &&
-                    `${formatCompactNumber(channel.video_count)} videos`}
+                  {channel.subscriber_count > 0 && totalCount > 0 && ' · '}
+                  {totalCount > 0 &&
+                    `${totalCount.toLocaleString('en-US')} videos`}
                 </p>
 
                 <div className="pt-1 flex flex-wrap items-center justify-center sm:justify-start gap-1.5 sm:gap-2">
@@ -271,7 +188,7 @@ export default function ChannelDetailPage({
               </h2>
               {videos.length > 0 && (
                 <span className="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-red-500/10 text-[#903d30] dark:text-[#f2b59a] border border-red-500/20 tabular-nums">
-                  {videos.length.toLocaleString()}{hasMore ? '+' : ''}
+                  {videos.length.toLocaleString()} loaded
                 </span>
               )}
             </div>
@@ -281,17 +198,17 @@ export default function ChannelDetailPage({
             <div className="md:mx-0 grid grid-cols-1 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-3 md:gap-4 lg:gap-5 gap-y-5 md:gap-y-6">
               <VideoCardSkeleton count={8} />
             </div>
-          ) : videos.length === 0 && syncStatus === 'complete' ? (
+          ) : !fetchError && videos.length === 0 && syncStatus === 'complete' ? (
             <div className="flex flex-col items-center justify-center p-12 text-center rounded-3xl bg-white dark:bg-white/[0.04] border border-neutral-200 dark:border-white/[0.06] space-y-3">
               <div className="h-16 w-16 rounded-2xl bg-neutral-100 dark:bg-white/[0.06] flex items-center justify-center mb-1">
                 <Tv2 className="h-8 w-8 text-neutral-400 dark:text-neutral-500" />
               </div>
               <p className="font-bold text-neutral-900 dark:text-white text-lg">No videos found</p>
               <p className="text-sm text-neutral-500 dark:text-neutral-400 max-w-xs">
-                This channel does not have any videos over 5 minutes yet.
+                No videos of 5 minutes or longer are available in this feed.
               </p>
             </div>
-          ) : videos.length === 0 && isImporting ? (
+          ) : !fetchError && videos.length === 0 && isImporting && !syncInterrupted ? (
             <div className="flex flex-col items-center justify-center p-12 text-center rounded-3xl bg-white dark:bg-white/[0.04] border border-neutral-200 dark:border-white/[0.06] space-y-3">
               <div className="h-16 w-16 rounded-2xl bg-red-500/10 flex items-center justify-center mb-1">
                 <Loader2 className="h-8 w-8 text-red-500 animate-spin" />
@@ -304,10 +221,16 @@ export default function ChannelDetailPage({
           ) : (
             <VirtualizedVideoGrid
               videos={videos}
-              onLoadMore={handleLoadMore}
-              hasMore={hasMore}
+              onLoadMore={loadMore}
+              hasMore={canLoadMore}
               isLoading={loadingMore}
             />
+          )}
+
+          {syncInterrupted && (
+            <p role="status" className="py-3 text-center text-sm text-content-secondary">
+              {progress.message || 'The import paused. Use Continue Import to resume.'}
+            </p>
           )}
 
           {/* Look-ahead continuous loading indicator */}
@@ -328,7 +251,7 @@ export default function ChannelDetailPage({
               </p>
               <button
                 type="button"
-                onClick={handleLoadMore}
+                onClick={retry}
                 className="inline-flex items-center gap-2 px-5 py-2.5 rounded-2xl text-fluid-sm font-semibold bg-red-500/10 text-red-600 dark:text-red-400 border border-red-500/20 hover:bg-red-500/20 active:scale-95 transition-all"
               >
                 <RefreshCw size={14} />
@@ -338,11 +261,11 @@ export default function ChannelDetailPage({
           )}
 
           {/* Manual load-more fallback — visible when auto-pagination hasn't triggered (Fix 4.4) */}
-          {hasMore && !loadingMore && !loading && !fetchError && (
+          {canLoadMore && !loadingMore && !loading && (
             <div className="pt-4 pb-2 flex justify-center">
               <button
                 type="button"
-                onClick={handleLoadMore}
+                onClick={loadMore}
                 className="inline-flex items-center gap-2 px-5 py-2.5 rounded-2xl text-fluid-sm font-semibold bg-surface-secondary border border-border text-content-secondary hover:border-brand-primary/50 hover:text-brand-primary active:scale-95 transition-all"
               >
                 <span>Load More Videos</span>

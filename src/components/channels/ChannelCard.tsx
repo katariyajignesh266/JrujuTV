@@ -36,8 +36,9 @@ function AdminChannelCard({ channel, progress, onToggleActive, onUpdateShortsSet
   const enabled = channel.shorts_enabled ?? true;
   const limit = channel.shorts_limit === undefined ? 50 : channel.shorts_limit;
   const customLimit = !presets.includes(limit);
-  const shortsCount = channel.shorts_total_count;
-  const videoCount = channel.synced_video_count ?? channel.video_count;
+  const shortsCount = progress?.shorts ?? channel.shorts_total_count;
+  const videoCount = channel.total_video_count || channel.video_count;
+  const countingShorts = channel.sync_status !== 'complete' && progress?.phase !== 'finished';
   const syncTime = formatRelativeTime(channel.last_synced_at);
   const VisibilityIcon = channel.is_active ? Eye : EyeOff;
   const importing = progress?.phase === 'importing' || progress?.phase === 'retrying';
@@ -79,7 +80,9 @@ function AdminChannelCard({ channel, progress, onToggleActive, onUpdateShortsSet
           <h3 id={id + '-title'}>{channel.title}</h3>
           <p className={styles.metrics}>
             {Number.isFinite(videoCount) && <span><b>{videoCount.toLocaleString()}</b> {videoCount === 1 ? 'video' : 'videos'}</span>}
-            {shortsCount != null && <span><b>{shortsCount.toLocaleString()}</b> {shortsCount === 1 ? 'Short' : 'Shorts'}</span>}
+            {countingShorts && !shortsCount ? <span>Counting Shorts…</span> : shortsCount != null && (
+              <span><b>{shortsCount.toLocaleString()}</b> {shortsCount === 1 ? 'Short' : 'Shorts'}{countingShorts && ' found so far'}</span>
+            )}
           </p>
         </div>
       </div>

@@ -8,6 +8,7 @@ export interface ChannelImport {
   phase: 'importing' | 'retrying' | 'paused' | 'refreshing' | 'finished' | 'failed';
   synced: number;
   total: number;
+  shorts?: number;
   message?: string;
 }
 
@@ -16,7 +17,7 @@ interface ImportRun {
 }
 
 const pollInterval = 3000;
-const maxAttempts = 200;
+const maxConsecutiveFailures = 6;
 
 export function useChannelImports(channels: Channel[], reload: () => Promise<void>) {
   const [progress, setProgress] = useState<Record<string, ChannelImport>>({});
@@ -38,21 +39,24 @@ export function useChannelImports(channels: Channel[], reload: () => Promise<voi
     const incremental = channel.sync_status === 'complete';
     let synced = previous?.synced ?? channel.synced_video_count ?? 0;
     let total = previous?.total || channel.total_video_count || 0;
-    let attempts = 0;
+    let shorts = previous?.shorts ?? channel.shorts_total_count;
+    let failures = 0;
     let firstBatch = true;
 
     function publish(phase: ChannelImport['phase'], message?: string) {
-      const next = { phase, synced, total, message };
+      const next = { phase, synced, total, shorts, message };
       setProgress((current) => ({ ...current, [id]: next }));
     }
 
     async function step() {
-      attempts++;
       try {
         const result = await syncChannel(id, incremental);
         if (runs.current.get(id) !== run) return;
         synced = result.syncedVideoCount ?? synced;
         total = result.totalVideoCount || total;
+        shorts = result.shortsCount ?? shorts;
+        failures = 0;
+        window.dispatchEvent(new CustomEvent('channel-import-batch', { detail: { channelId: id, incremental } }));
         if (firstBatch || result.complete) window.dispatchEvent(new Event('channel-feed-updated'));
         firstBatch = false;
         if (result.complete) {
@@ -69,13 +73,14 @@ export function useChannelImports(channels: Channel[], reload: () => Promise<voi
           runs.current.delete(id);
           return;
         }
-        if (attempts < maxAttempts) {
+        failures++;
+        if (failures < maxConsecutiveFailures) {
           publish('retrying');
-          run.timer = setTimeout(step, pollInterval * 3);
+          run.timer = setTimeout(step, Math.min(60000, pollInterval * 2 ** failures));
           return;
         }
       }
-      if (attempts >= maxAttempts) {
+      if (failures >= maxConsecutiveFailures) {
         publish('paused');
         runs.current.delete(id);
       } else {
@@ -84,7 +89,7 @@ export function useChannelImports(channels: Channel[], reload: () => Promise<voi
     }
 
     publish(incremental ? 'refreshing' : 'importing');
-    run.timer = setTimeout(step, incremental ? 0 : 500);
+    run.timer = setTimeout(step, 0);
   }, [reload]);
 
   const stop = useCallback((id: string) => {

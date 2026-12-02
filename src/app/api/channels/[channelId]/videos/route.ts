@@ -63,7 +63,7 @@ export async function GET(
       .eq('channel_id', channelId)
       .gte('duration_seconds', 300) // ≥5 minutes only
       .eq('is_short', false)
-      .order('published_at', { ascending: false })
+      .order('published_at', { ascending: false, nullsFirst: false })
       .order('id', { ascending: false })
       .limit(pageSize + 1); // fetch 1 extra to determine hasMore cleanly
 
@@ -75,8 +75,10 @@ export async function GET(
     if (cursorPub && cursorId) {
       // Keyset condition: items strictly older than the last-seen item
       query = query.or(
-        `published_at.lt.${cursorPub},and(published_at.eq.${cursorPub},id.lt.${cursorId})`
+        `published_at.lt.${cursorPub},and(published_at.eq.${cursorPub},id.lt.${cursorId}),published_at.is.null`
       );
+    } else if (cursorId) {
+      query = query.is('published_at', null).lt('id', cursorId);
     }
     // No else-branch needed: without cursor, the query above returns the newest items
 
@@ -120,7 +122,7 @@ export async function GET(
       total: count || 0,
       hasMore,
       nextCursor,
-    });
+    }, { headers: { 'Cache-Control': 'private, no-store' } });
   } catch (err: any) {
     return NextResponse.json(
       { error: err.message || 'Failed to fetch channel videos' },
