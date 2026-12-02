@@ -14,7 +14,14 @@ import { Video } from '@/types/content';
 import { cn } from '@/lib/cn';
 
 export default function HomePage() {
+  const { role, user } = useAuthStore();
+  return <HomeFeed key={role + '/' + (user?.id ?? '')} />;
+}
+
+function HomeFeed() {
   const { role, initialized } = useAuthStore();
+  const [categories, setCategories] = useState<string[]>([]);
+  const request = useRef<AbortController | null>(null);
   const isDesktop = useMediaQuery('(min-width: 768px)');
   const [videos, setVideos] = useState<Video[]>([]);
   const [loading, setLoading] = useState(true);
@@ -33,6 +40,10 @@ export default function HomePage() {
       append: boolean = false,
       cursor: string | null = null
     ) => {
+      if (append && request.current) return;
+      request.current?.abort();
+      const controller = new AbortController();
+      request.current = controller;
       try {
         if (pageNum === 1) setLoading(true);
         else setLoadingMore(true);
@@ -40,16 +51,25 @@ export default function HomePage() {
         // A new document gets a new shuffle. Pagination and client-side navigation reuse its seed.
         const seed = Math.floor(window.performance.timeOrigin);
         let url = `/api/feed/home?page=${pageNum}&pageSize=20&seed=${seed}`;
+        if (activeCategory !== 'All') url += '&category=' + encodeURIComponent(activeCategory);
         if (cursor) {
           url += `&cursor=${encodeURIComponent(cursor)}`;
         }
 
-        const res = await fetch(url);
+        const res = await fetch(url, { signal: controller.signal, cache: 'no-store' });
         if (!res.ok) {
           throw new Error(`Feed request failed (${res.status})`);
         }
         const data = await res.json();
 
+        if (controller.signal.aborted) return;
+        if (!append && Array.isArray(data.categories)) {
+          setCategories(data.categories);
+          if (activeCategory !== 'All' && !data.categories.includes(activeCategory)) {
+            setActiveCategory('All');
+            return;
+          }
+        }
         if (data.videos) {
           if (append) {
             setVideos((prev) => {
@@ -68,61 +88,63 @@ export default function HomePage() {
           setFetchError(null);
         }
       } catch (err: any) {
+        if (controller.signal.aborted) return;
         console.error('Failed to load home feed:', err);
         setFetchError(err?.message || 'Could not load videos. Please try again.');
       } finally {
-        setLoading(false);
-        setLoadingMore(false);
+        if (request.current === controller) {
+          request.current = null;
+          setLoading(false);
+          setLoadingMore(false);
+        }
       }
     },
-    []
+    [activeCategory]
   );
 
   useEffect(() => {
-    if (initialized) {
+    if (!initialized) return;
+    function refresh() {
       nextCursorRef.current = null;
-      fetchFeed();
+      pageRef.current = 1;
+      setHasMore(false);
+      setFetchError(null);
+      void fetchFeed();
     }
+    refresh();
+    window.addEventListener('channel-library-changed', refresh);
+    window.addEventListener('channel-feed-updated', refresh);
+    return () => {
+      request.current?.abort();
+      window.removeEventListener('channel-library-changed', refresh);
+      window.removeEventListener('channel-feed-updated', refresh);
+    };
   }, [initialized, fetchFeed]);
 
   const handleLoadMore = useCallback(() => {
-    if (loadingMore || !hasMore) return;
+    if (loading || loadingMore || !hasMore) return;
     setFetchError(null);
     const nextPage = pageRef.current + 1;
     fetchFeed(nextPage, true, nextCursorRef.current);
-  }, [loadingMore, hasMore, fetchFeed]);
-
-  // Filter by category chip with smart stem matching (e.g. Stories -> Story, Bhajans -> Bhajan)
-  const filteredVideos =
-    activeCategory === 'All'
-      ? videos
-      : videos.filter((v) => {
-          const lowerCat = activeCategory.toLowerCase();
-          const stem = lowerCat.endsWith('ies')
-            ? lowerCat.slice(0, -3) + 'y'
-            : lowerCat.endsWith('s')
-            ? lowerCat.slice(0, -1)
-            : lowerCat;
-          const title = v.title.toLowerCase();
-          const ch = (v.channelName || '').toLowerCase();
-          return (
-            title.includes(lowerCat) ||
-            title.includes(stem) ||
-            ch.includes(lowerCat) ||
-            ch.includes(stem)
-          );
-        });
+  }, [loading, loadingMore, hasMore, fetchFeed]);
 
   // Mobile (<768px): give the first video a hero slot so viewers have a clear starting point,
   // followed by a 1-column grid up to 767px (switching directly to 3+ columns at >=768px).
-  const showMobileHero = !isDesktop && filteredVideos.length > 0;
-  const heroVideo = showMobileHero ? filteredVideos[0] : null;
-  const gridVideos = showMobileHero ? filteredVideos.slice(1) : filteredVideos;
+  const showMobileHero = !isDesktop && videos.length > 0;
+  const heroVideo = showMobileHero ? videos[0] : null;
+  const gridVideos = showMobileHero ? videos.slice(1) : videos;
 
   return (
     <PageShell>
       <FeedPullToRefresh>
-        <CategoryChips activeCategory={activeCategory} onSelect={setActiveCategory} />
+        <CategoryChips categories={['All', ...categories]} activeCategory={activeCategory} onSelect={(category) => {
+          if (category !== activeCategory) {
+            request.current?.abort();
+            setLoading(true);
+            setVideos([]);
+            setActiveCategory(category);
+          }
+        }} />
 
         {/* Video Feed */}
         <section aria-label="Videos feed" className="space-y-5">
@@ -159,7 +181,7 @@ export default function HomePage() {
                 </button>
               </div>
             </div>
-          ) : videos.length === 0 ? (
+          ) : videos.length === 0 && activeCategory === 'All' ? (
             <div className="flex items-center justify-center min-h-[50dvh]">
               <div className="max-w-md w-full text-center space-y-4">
                 <EmptyState
@@ -184,8 +206,8 @@ export default function HomePage() {
                 )}
               </div>
             </div>
-          ) : filteredVideos.length === 0 ? (
-            /* Empty category state when feed has videos, but none match the selected category */
+          ) : videos.length === 0 ? (
+            /* A previously populated category can become empty during a refresh. */
             <div className="flex items-center justify-center min-h-[42dvh]">
               <div className="max-w-md w-full text-center space-y-4 p-6 rounded-3xl bg-[var(--color-bg-elevated)] border border-[var(--color-border)]">
                 <div className="mx-auto h-12 w-12 rounded-2xl bg-amber-500/10 flex items-center justify-center text-amber-600 dark:text-amber-400">
@@ -196,7 +218,7 @@ export default function HomePage() {
                     No {activeCategory} videos right now
                   </h2>
                   <p className="text-sm text-[var(--color-text-secondary)]">
-                    None of the currently loaded videos match &ldquo;{activeCategory}&rdquo;. Refresh the page for a new mix.
+                    New videos will appear as channels in this category finish importing.
                   </p>
                 </div>
                 <div className="flex flex-wrap items-center justify-center gap-2.5 pt-1">
@@ -220,7 +242,7 @@ export default function HomePage() {
                       {activeCategory === 'All' ? 'Featured Pick' : `${activeCategory} Pick`}
                     </span>
                     <span className="text-[11px] font-medium text-[var(--color-text-secondary)]">
-                      {filteredVideos.length} videos
+                      {videos.length} videos
                     </span>
                   </div>
                   <VideoCard video={heroVideo} layout="hero" />
@@ -267,7 +289,7 @@ export default function HomePage() {
           )}
 
           {/* Manual load-more fallback */}
-          {hasMore && !loadingMore && !loading && !fetchError && filteredVideos.length > 0 && (
+          {hasMore && !loadingMore && !loading && !fetchError && videos.length > 0 && (
             <div className="pt-4 pb-2 flex justify-center">
               <button
                 type="button"
@@ -280,7 +302,7 @@ export default function HomePage() {
           )}
 
           {/* End states */}
-          {!hasMore && !loading && filteredVideos.length > 0 && !allChannelsSynced && (
+          {!hasMore && !loading && videos.length > 0 && !allChannelsSynced && (
             <div className="pt-6 pb-4 flex flex-col items-center gap-2">
               <div className="flex items-center gap-2 text-amber-500">
                 <Loader2 size={14} className="animate-spin" />
@@ -291,7 +313,7 @@ export default function HomePage() {
             </div>
           )}
 
-          {!hasMore && !loading && filteredVideos.length > 0 && allChannelsSynced && (
+          {!hasMore && !loading && videos.length > 0 && allChannelsSynced && (
             <div className="pt-6 pb-4 flex justify-center">
               <p className="text-[11px] font-medium text-[var(--color-text-disabled)] tracking-wide uppercase">
                 — You&apos;ve reached the end of your feed —
@@ -316,13 +338,14 @@ const CATEGORY_EMOJIS: Record<string, string> = {
 };
 
 function CategoryChips({
+  categories,
   activeCategory,
   onSelect,
 }: {
+  categories: string[];
   activeCategory: string;
   onSelect: (cat: string) => void;
 }) {
-  const categories = ['All', 'Bhajans', 'Stories', 'Education', 'Cartoons', 'Nature', 'Festivals', 'Yoga'];
 
   return (
     <nav aria-label="Content categories" className="relative flex-1 min-w-0">
@@ -355,7 +378,7 @@ function CategoryChips({
                 )}
                 aria-pressed={isSelected}
               >
-                <span className="text-[12px] leading-none" aria-hidden="true">{CATEGORY_EMOJIS[cat]}</span>
+                <span className="text-[12px] leading-none" aria-hidden="true">{Object.hasOwn(CATEGORY_EMOJIS, cat) ? CATEGORY_EMOJIS[cat] : '▦'}</span>
                 <span>{cat}</span>
               </button>
             </li>

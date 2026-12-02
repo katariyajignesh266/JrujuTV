@@ -58,6 +58,18 @@ serve(async (req) => {
     }
 
     const body = await req.json();
+    if (user.app_metadata.role === 'child') {
+      return new Response(JSON.stringify({ error: 'A parent account is required.' }), {
+        status: 403, headers: { ...corsHeaders, 'Content-Type': 'application/json' },
+      });
+    }
+    const category = body.category_name === undefined ? 'All' :
+      typeof body.category_name === 'string' ? body.category_name.normalize('NFC').trim().replace(/\s+/g, ' ') : '';
+    if (!category || category.length > 48) {
+      return new Response(JSON.stringify({ error: 'Enter a category of up to 48 characters.' }), {
+        status: 400, headers: { ...corsHeaders, 'Content-Type': 'application/json' },
+      });
+    }
     const {
       youtube_channel_id,
       title,
@@ -85,7 +97,7 @@ serve(async (req) => {
     if (existing) {
       return new Response(
         JSON.stringify({ error: 'Channel already added' }),
-        { status: 400, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
+        { status: 409, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
       );
     }
 
@@ -119,6 +131,7 @@ serve(async (req) => {
         video_count,
         uploads_playlist_id,
         is_active: true,
+        ...(category.toLowerCase() !== 'all' && { category_name: category }),
         sync_status: 'pending',
         synced_video_count: 0,
         total_video_count: totalVideoCount,
@@ -128,8 +141,9 @@ serve(async (req) => {
       .single();
 
     if (insertError) {
-      return new Response(JSON.stringify({ error: insertError.message }), {
-        status: 500,
+      const duplicate = insertError.code === '23505';
+      return new Response(JSON.stringify({ error: duplicate ? 'Channel already added' : insertError.message }), {
+        status: duplicate ? 409 : 500,
         headers: { ...corsHeaders, 'Content-Type': 'application/json' },
       });
     }

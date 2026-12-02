@@ -2,14 +2,14 @@
 
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { ArrowRight, CheckCircle2, ChevronDown, Clipboard, Link2, Loader2, Plus, X } from 'lucide-react';
-import { addChannel, fetchChannelDetails } from '@/lib/api/channels';
-import type { Channel, ChannelPreview } from '@/types/content';
+import { fetchChannelDetails } from '@/lib/api/channels';
+import type { ChannelPreview } from '@/types/content';
 import { ChannelPreviewCard } from './ChannelPreviewCard';
 import styles from './ChannelManager.module.css';
 
 const examples = ['@SuperSimpleSongs', '@CoComelon', '@LIVComedy'];
 
-export function AddChannelPanel({ onAdded }: { onAdded: (channel: Channel) => void }) {
+export function AddChannelPanel() {
   const [input, setInput] = useState('');
   const [preview, setPreview] = useState<ChannelPreview | null>(null);
   const [fetching, setFetching] = useState(false);
@@ -63,28 +63,6 @@ export function AddChannelPanel({ onAdded }: { onAdded: (channel: Channel) => vo
     }
   }
 
-  async function add(item: ChannelPreview) {
-    if (adding || item.already_added) return;
-    const version = ++request.current;
-    setAdding(true);
-    setError('');
-    try {
-      const channel = await addChannel(item);
-      if (version !== request.current) return;
-      onAdded({ ...channel, sync_status: channel.sync_status ?? 'pending',
-        total_video_count: channel.total_video_count || item.video_count,
-        name: channel.title, avatarUrl: channel.thumbnail_url });
-      setInput('');
-      setPreview(null);
-      setConfirmation(channel.title + ' added.');
-      inputRef.current?.focus();
-    } catch (err) {
-      if (version === request.current) setError(err instanceof Error ? err.message : 'The channel could not be added. Try again.');
-    } finally {
-      if (version === request.current) setAdding(false);
-    }
-  }
-
   return (
     <section className={styles.addPanel} aria-labelledby="add-channel-title">
       <div className={styles.sectionTitle}>
@@ -122,7 +100,12 @@ export function AddChannelPanel({ onAdded }: { onAdded: (channel: Channel) => vo
       {error && <p className={styles.error} role="alert">{error}</p>}
       {confirmation && <p className={styles.success} role="status"><CheckCircle2 size={16} aria-hidden="true" />{confirmation}</p>}
       {preview && <><span role="status" className="sr-only">Preview ready for {preview.title}.</span>
-        <ChannelPreviewCard preview={preview} onAdd={add} isAdding={adding} /></>}
+        <ChannelPreviewCard key={preview.youtube_channel_id} preview={preview} onBusyChange={setAdding} onAdded={() => {
+          setInput('');
+          setPreview(null);
+          setConfirmation(preview.title + ' added.');
+          inputRef.current?.focus();
+        }} /></>}
     </section>
   );
 }

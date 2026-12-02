@@ -1,21 +1,19 @@
 'use client';
 
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import Image from 'next/image';
 import Link from 'next/link';
 import { ArrowLeft, Loader2, RefreshCw, Shield, Trash2, Tv2 } from 'lucide-react';
 import { AddChannelPanel } from '@/components/channels/AddChannelPanel';
 import { ChannelCard } from '@/components/channels/ChannelCard';
-import { useChannelImports } from '@/components/channels/useChannelImports';
+import { useParentChannels } from '@/components/channels/ParentChannelsProvider';
 import library from '@/components/channels/ChannelLibrary.module.css';
 import styles from '@/components/channels/ChannelManager.module.css';
 import { PageShell } from '@/components/layout/PageShell';
-import { deleteChannel, getChannels, toggleChannelActive, updateChannelShortsSettings } from '@/lib/api/channels';
+import { deleteChannel, toggleChannelActive, updateChannelShortsSettings } from '@/lib/api/channels';
 import { useAuthStore } from '@/store/authStore';
 import { useUIStore } from '@/store/uiStore';
 import type { Channel } from '@/types/content';
-
-const emptyChannels: Channel[] = [];
 
 export default function ManageChannelsPage() {
   const { initialized, role, user } = useAuthStore();
@@ -47,50 +45,10 @@ export default function ManageChannelsPage() {
 }
 
 function ChannelManager() {
-  const [channels, setChannels] = useState<Channel[] | null>(null);
-  const [loading, setLoading] = useState(true);
-  const [loadError, setLoadError] = useState(false);
+  const { channels, loading, loadError, reload, imports, updateList } = useParentChannels();
   const [removing, setRemoving] = useState<Channel | null>(null);
   const removeTrigger = useRef<HTMLButtonElement | null>(null);
   const listTitle = useRef<HTMLHeadingElement>(null);
-  const active = useRef(false);
-  const request = useRef(0);
-  const loadingRef = useRef(false);
-
-  const reload = useCallback(async () => {
-    if (!active.current) return;
-    const version = ++request.current;
-    loadingRef.current = true;
-    setLoading(true);
-    setLoadError(false);
-    try {
-      const rows = await getChannels();
-      if (active.current && version === request.current) setChannels(rows);
-    } catch {
-      if (active.current && version === request.current) setLoadError(true);
-    } finally {
-      if (active.current && version === request.current) {
-        loadingRef.current = false;
-        setLoading(false);
-      }
-    }
-  }, []);
-
-  useEffect(() => {
-    active.current = true;
-    void reload();
-    return () => { active.current = false; };
-  }, [reload]);
-
-  const imports = useChannelImports(channels ?? emptyChannels, reload);
-
-  function updateList(change: (rows: Channel[]) => Channel[]) {
-    if (!active.current) return;
-    setChannels((rows) => change(rows ?? []));
-    // A read that started before this write may still contain the old row.
-    if (loadingRef.current || channels === null || loadError) void reload();
-  }
-
   async function toggle(channel: Channel) {
     const visible = !channel.is_active;
     await toggleChannelActive(channel.id, visible);
@@ -104,7 +62,6 @@ function ChannelManager() {
 
   async function remove(channel: Channel) {
     await deleteChannel(channel.id);
-    if (!active.current) return;
     imports.stop(channel.id);
     updateList((rows) => rows.filter((row) => row.id !== channel.id));
     setRemoving(null);
@@ -113,7 +70,7 @@ function ChannelManager() {
 
   return (
     <div className={styles.columns}>
-      <AddChannelPanel onAdded={(channel) => updateList((rows) => [channel, ...rows.filter((row) => row.id !== channel.id)])} />
+      <AddChannelPanel />
       <section aria-labelledby="your-channels-title" className={styles.listSection}>
         <div className={styles.listHeader}>
           <h2 id="your-channels-title" ref={listTitle} tabIndex={-1}>Your channels

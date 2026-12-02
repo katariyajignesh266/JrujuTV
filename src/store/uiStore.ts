@@ -21,6 +21,8 @@ interface UIState {
 
   // Search overlay (mobile)
   searchOpen: boolean;
+  searchWithVoice: boolean;
+  openSearch: (voice?: boolean) => void;
   toggleSearch: () => void;
   closeSearch: () => void;
 
@@ -60,8 +62,10 @@ export const useUIStore = create<UIState>()(
 
       // Search
       searchOpen: false,
-      toggleSearch: () => set((s) => ({ searchOpen: !s.searchOpen })),
-      closeSearch: () => set({ searchOpen: false }),
+      searchWithVoice: false,
+      openSearch: (voice = false) => set({ searchOpen: true, searchWithVoice: voice }),
+      toggleSearch: () => set((s) => ({ searchOpen: !s.searchOpen, searchWithVoice: false })),
+      closeSearch: () => set({ searchOpen: false, searchWithVoice: false }),
 
       // Notifications
       notifOpen: false,

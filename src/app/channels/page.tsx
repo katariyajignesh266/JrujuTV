@@ -38,6 +38,12 @@ function ChannelLibrary({ initialized, role }: { initialized: boolean; role: Rol
   const searchRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
+    const refresh = () => setAttempt((n) => n + 1);
+    window.addEventListener('channel-library-changed', refresh);
+    return () => window.removeEventListener('channel-library-changed', refresh);
+  }, []);
+
+  useEffect(() => {
     if (!initialized) return;
     let current = true;
     getChannels().then((data) => {

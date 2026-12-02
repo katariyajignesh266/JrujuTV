@@ -145,6 +145,22 @@
 .preview .artwork { width: 46px; border-radius: 10px; }
 .preview .primary { width: 100%; margin-top: 6px; }
 .preview .metrics { margin-top: 4px; }
+.preview[data-search="true"] { padding: clamp(16px, 3vw, 24px); margin: 0; border: 1px solid var(--line); border-radius: 18px; background: var(--paper); box-shadow: var(--lift); }
+.preview[data-search="true"] .artwork { width: clamp(52px, 12vw, 70px); border-radius: 50%; }
+.handle, .channelDescription { color: var(--muted); font-size: .84rem; overflow-wrap: anywhere; }
+.handle { margin-top: 3px; }
+.channelDescription { margin-top: 12px; line-height: 1.5; }
+.channelDescription button { min-height: 32px; color: var(--accent); font-weight: 620; }
+.assign { margin-top: 14px; display: grid; gap: 6px; }
+.assign label { color: var(--muted); font-size: .78rem; font-weight: 650; }
+.assign select, .assign input { width: 100%; min-width: 0; min-height: 44px; padding: 8px 10px; color: var(--ink); background: var(--paper); border: 1px solid var(--line); border-radius: 10px; font: inherit; }
+.customCategory { display: grid; gap: 5px; }
+.assign .error button { text-decoration: underline; }
+@media (min-width: 540px) {
+  .preview[data-search="true"] .assign { grid-template-columns: minmax(0, 1fr) auto; align-items: end; }
+  .preview[data-search="true"] .assign label, .preview[data-search="true"] .assign p { grid-column: 1 / -1; }
+  .preview[data-search="true"] .assign .primary { margin-top: 0; grid-column: 2; grid-row: 2; }
+}
 .playlist { margin-block: 4px; }
 .playlist summary { text-decoration: underline; text-underline-offset: 3px; }
 .playlist code { color: var(--muted); font-size: .78rem; overflow-wrap: anywhere; }

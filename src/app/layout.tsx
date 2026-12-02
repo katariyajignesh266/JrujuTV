@@ -7,6 +7,8 @@ import { AuthProvider } from '@/components/providers/AuthProvider';
 import { ChildSessionTracker } from '@/components/providers/ChildSessionTracker';
 import { DesktopHeader } from '@/components/layout/DesktopHeader';
 import { MobileHeader } from '@/components/layout/MobileHeader';
+import { ParentChannelsProvider } from '@/components/channels/ParentChannelsProvider';
+import { ChannelSearchDialog } from '@/components/shared/SearchBar';
 import { BottomNavBar } from '@/components/layout/BottomNavBar';
 import { SidebarDrawer } from '@/components/layout/SidebarDrawer';
 import { ScrollToTop } from '@/components/layout/ScrollToTop';
@@ -108,24 +110,27 @@ export default function RootLayout({
               Skip to main content
             </a>
 
-            {/* Headers (each self-hides at wrong breakpoint) */}
-            <MobileHeader />
-            <DesktopHeader />
+            <ParentChannelsProvider>
+              {/* Headers (each self-hides at wrong breakpoint) */}
+              <MobileHeader />
+              <DesktopHeader />
+              <ChannelSearchDialog />
 
-            {/* Sidebar (desktop only) */}
-            <SidebarDrawer />
+              {/* Sidebar (desktop only) */}
+              <SidebarDrawer />
 
-            {/* Reset scroll on route change */}
-            <ScrollToTop />
+              {/* Reset scroll on route change */}
+              <ScrollToTop />
 
-            {/* Page content */}
-            {children}
+              {/* Page content */}
+              {children}
 
-            {/* Mobile bottom nav */}
-            <BottomNavBar />
+              {/* Mobile bottom nav */}
+              <BottomNavBar />
 
-            {/* Auth modal (global) */}
-            <AuthModal />
+              {/* Auth modal (global) */}
+              <AuthModal />
+            </ParentChannelsProvider>
 
             {/* Keep Render.com server awake — pings /api/health every 10 min */}
             <KeepAlive />

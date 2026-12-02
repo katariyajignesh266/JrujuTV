@@ -9,7 +9,6 @@ import { IconButton } from '@/components/shared/IconButton';
 import { ThemeToggle } from '@/components/shared/ThemeToggle';
 import { NotificationBell } from '@/components/shared/NotificationBell';
 import { useUIStore } from '@/store/uiStore';
-import { MobileSearchOverlay } from '@/components/shared/SearchBar';
 import { cn } from '@/lib/cn';
 
 export function MobileHeader() {
@@ -60,8 +59,6 @@ export function MobileHeader() {
         </div>
       </header>
 
-      {/* Full-screen search overlay */}
-      <MobileSearchOverlay />
     </>
   );
 }

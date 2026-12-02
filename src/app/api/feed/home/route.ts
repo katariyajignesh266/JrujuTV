@@ -13,7 +13,7 @@ async function fetchCompletedVideoIds(supabase: Awaited<ReturnType<typeof create
     const { data: { user } } = await supabase.auth.getUser();
     if (!user) return [];
 
-    const role = user.user_metadata?.role ?? (user as any).role;
+    const role = user.app_metadata?.role ?? user.user_metadata?.role;
     if (role !== 'child') return [];
 
     const { data, error } = await supabase.rpc('get_child_completed_video_ids', {
@@ -70,6 +70,7 @@ export async function GET(req: NextRequest) {
     const seedParam = searchParams.get('seed');
     const seed = seedParam ? parseInt(seedParam, 10) : 42;
     const rawCursor = searchParams.get('cursor');
+    const category = searchParams.get('category');
 
     let cursors: CursorMap = {};
     if (rawCursor) {
@@ -96,17 +97,21 @@ export async function GET(req: NextRequest) {
     let channels = null;
     let chErr = null;
 
-    const initialFetch = await supabase
+    let channelQuery = supabase
       .from('channels')
       .select('id, title, thumbnail_url, sync_status')
       .eq('is_active', true);
+    if (category && category !== 'All') channelQuery = channelQuery.eq('category_name', category);
+    const initialFetch = await channelQuery;
 
-    if (initialFetch.error && (initialFetch.error.code === '42703' || initialFetch.error.message.includes('sync_status'))) {
+    if (initialFetch.error?.message.includes('sync_status')) {
       // Graceful fallback for environments before migration adds sync_status
-      const fallbackFetch = await supabase
+      let fallbackQuery = supabase
         .from('channels')
         .select('id, title, thumbnail_url')
         .eq('is_active', true);
+      if (category && category !== 'All') fallbackQuery = fallbackQuery.eq('category_name', category);
+      const fallbackFetch = await fallbackQuery;
       channels = fallbackFetch.data;
       chErr = fallbackFetch.error;
     } else {
@@ -116,7 +121,13 @@ export async function GET(req: NextRequest) {
 
     // Await completed IDs (was kicked off in parallel)
     const completedVideoIds: string[] = await completedVideoIdsPromise;
-    const completedSet = new Set<string>(completedVideoIds);
+    let categories: string[] | undefined;
+    if (page === 1) {
+      const result = await supabase.rpc('get_home_feed_categories', { p_exclude_video_ids: completedVideoIds });
+      // Existing installations can still serve All while the category migration rolls out.
+      if (result.error && result.error.code !== 'PGRST202') throw result.error;
+      categories = (result.data ?? []).map((row: { name: string }) => row.name);
+    }
 
     if (chErr) {
       return NextResponse.json({ error: chErr.message }, { status: 500 });
@@ -125,6 +136,7 @@ export async function GET(req: NextRequest) {
     if (!channels || channels.length === 0) {
       return NextResponse.json({
         videos: [],
+        categories,
         hasMore: false,
         allChannelsSynced: true,
         total: 0,
@@ -178,6 +190,7 @@ export async function GET(req: NextRequest) {
 
         return NextResponse.json({
           videos: enhancedVideos,
+          categories,
           hasMore: Boolean(rpcData?.has_more),
           allChannelsSynced,
           nextCursor: nextCursorEncoded,
@@ -209,7 +222,7 @@ export async function GET(req: NextRequest) {
 
         // Exclude videos the child has already watched ≥90%
         if (completedVideoIds.length > 0) {
-          query = query.not('id', 'in', `(${completedVideoIds.join(',')}`);
+          query = query.not('id', 'in', `(${completedVideoIds.join(',')})`);
         }
 
         const cur = cursors[cid];
@@ -296,6 +309,7 @@ export async function GET(req: NextRequest) {
 
     return NextResponse.json({
       videos: interleavedVideos,
+      categories,
       hasMore,
       allChannelsSynced,
       nextCursor: nextCursorEncoded,

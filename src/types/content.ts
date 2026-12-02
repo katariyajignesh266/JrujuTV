@@ -1,6 +1,7 @@
 // src/types/content.ts
 
 export interface Channel {
+  category_name?: string | null;
   id: string;
   parent_id: string;
   youtube_channel_id: string;
@@ -53,6 +54,9 @@ export interface Video {
 }
 
 export interface ChannelPreview {
+  handle?: string;
+  description?: string;
+  subscribers_hidden?: boolean;
   youtube_channel_id: string;
   title: string;
   thumbnail_url: string;

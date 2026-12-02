@@ -84,6 +84,7 @@ function AdminChannelCard({ channel, progress, onToggleActive, onUpdateShortsSet
         </div>
       </div>
       <div className={styles.details}>
+        {channel.category_name && <span>{channel.category_name}</span>}
         {syncTime ? (
           <span><CircleCheck size={14} aria-hidden="true" /><time dateTime={channel.last_synced_at ?? undefined}>Synced {syncTime.toLowerCase()}</time></span>
         ) : (

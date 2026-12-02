@@ -39,6 +39,7 @@ export function useChannelImports(channels: Channel[], reload: () => Promise<voi
     let synced = previous?.synced ?? channel.synced_video_count ?? 0;
     let total = previous?.total || channel.total_video_count || 0;
     let attempts = 0;
+    let firstBatch = true;
 
     function publish(phase: ChannelImport['phase'], message?: string) {
       const next = { phase, synced, total, message };
@@ -52,6 +53,8 @@ export function useChannelImports(channels: Channel[], reload: () => Promise<voi
         if (runs.current.get(id) !== run) return;
         synced = result.syncedVideoCount ?? synced;
         total = result.totalVideoCount || total;
+        if (firstBatch || result.complete) window.dispatchEvent(new Event('channel-feed-updated'));
+        firstBatch = false;
         if (result.complete) {
           publish('finished', incremental ? 'Channel is up to date.' : 'Video import complete.');
           await reload();

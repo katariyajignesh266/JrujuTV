@@ -10,7 +10,7 @@ import { useUIStore } from '@/store/uiStore';
 import { createClient } from '@/lib/supabase/client';
 import { ProgressDialog } from '@/components/analytics/ChildProgressView';
 import { formatWatchDuration } from '@/lib/formatters';
-import { getChannels } from '@/lib/api/channels';
+import { useParentChannelCount } from '@/components/channels/ParentChannelsProvider';
 import { FamilyDialog } from '@/components/shared/FamilyDialog';
 import { FamilyAvatar } from '@/components/shared/FamilyAvatar';
 import childStyles from './FamilyChildren.module.css';
@@ -67,7 +67,7 @@ export default function ProfilePage() {
   const [loadingToday, setLoadingToday] = useState(true);
 
   // Channels count state
-  const [channelsCount, setChannelsCount] = useState<number | null>(null);
+  const channelsCount = useParentChannelCount();
 
   // Add child form state
   const [childUsername, setChildUsername] = useState('');
@@ -177,7 +177,6 @@ export default function ProfilePage() {
     if (role === 'parent') {
       fetchChildren();
       fetchTodayWatchTimes();
-      getChannels().then((data) => setChannelsCount(data.length)).catch(() => {});
     }
   }, [role, fetchChildren, fetchTodayWatchTimes]);
 

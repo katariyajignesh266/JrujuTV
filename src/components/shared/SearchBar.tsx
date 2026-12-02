@@ -1,176 +1,171 @@
 'use client';
 
-import { Search, X } from 'lucide-react';
-import { useRef, useState, useEffect } from 'react';
-import { cn } from '@/lib/cn';
+import Link from 'next/link';
+import { ArrowUpRight, Globe2, Loader2, Mic, Search, X, Youtube } from 'lucide-react';
+import { useEffect, useRef, useState } from 'react';
+import { ChannelArtwork } from '@/components/channels/ChannelArtwork';
+import { ChannelPreviewCard } from '@/components/channels/ChannelPreviewCard';
+import library from '@/components/channels/ChannelLibrary.module.css';
+import manager from '@/components/channels/ChannelManager.module.css';
+import { useChannelVoiceSearch } from '@/hooks/useChannelVoiceSearch';
+import { getChannels } from '@/lib/api/channels';
+import { useAuthStore } from '@/store/authStore';
 import { useUIStore } from '@/store/uiStore';
+import type { Channel, ChannelPreview } from '@/types/content';
+import styles from './ChannelSearch.module.css';
 
 export function SearchBar() {
-  const [query, setQuery] = useState('');
-  const inputRef = useRef<HTMLInputElement>(null);
-
-  const handleSubmit = (e: React.FormEvent) => {
-    e.preventDefault();
-  };
-
-  return (
-    <form
-      role="search"
-      onSubmit={handleSubmit}
-      className={cn(
-        'flex items-center group',
-        'w-full max-w-[600px]',
-        'h-10 rounded-full',
-        // Glassmorphic base — adapts to light/dark
-        'bg-black/[0.04] dark:bg-white/5 backdrop-blur-md',
-        'border border-black/[0.08] dark:border-white/10',
-        'shadow-[0_2px_16px_rgba(0,0,0,0.06)] dark:shadow-[0_2px_16px_rgba(0,0,0,0.3)]',
-        // Focus glow
-        'focus-within:border-brand-primary/50 focus-within:bg-black/[0.06] dark:focus-within:bg-white/8',
-        'focus-within:shadow-[0_0_0_3px_rgba(229,57,53,0.12),0_2px_16px_rgba(0,0,0,0.10)]',
-        'transition-all duration-300 overflow-hidden'
-      )}
-    >
-      {/* Search icon left */}
-      <div className="pl-4 shrink-0 text-content-disabled group-focus-within:text-brand-primary transition-colors duration-200">
-        <Search size={15} strokeWidth={2} aria-hidden="true" />
-      </div>
-
-      <div className="flex flex-1 items-center px-3 gap-2 min-w-0">
-        <input
-          ref={inputRef}
-          type="search"
-          value={query}
-          onChange={(e) => setQuery(e.target.value)}
-          placeholder="Search JruJu TV..."
-          aria-label="Search JruJu TV"
-          className={cn(
-            'flex-1 bg-transparent text-fluid-sm text-content-primary',
-            'placeholder:text-content-disabled/70',
-            'outline-none border-none shadow-none',
-            'focus:outline-none focus:ring-0 focus-visible:outline-none focus-visible:ring-0',
-            'min-w-0'
-          )}
-        />
-        {query && (
-          <button
-            type="button"
-            aria-label="Clear search query"
-            onClick={() => setQuery('')}
-            className="shrink-0 text-content-disabled hover:text-content-primary transition-colors p-0.5 rounded-full hover:bg-white/20"
-          >
-            <X size={14} aria-hidden="true" />
-          </button>
-        )}
-      </div>
-
-      {/* Glassmorphic search submit button on right */}
-      <button
-        type="submit"
-        aria-label="Submit search"
-        className={cn(
-          'flex items-center justify-center px-4 h-full shrink-0',
-          'bg-black/[0.04] dark:bg-white/5 hover:bg-brand-primary/10',
-          'border-l border-black/[0.08] dark:border-white/10',
-          'text-content-secondary hover:text-brand-primary',
-          'transition-all duration-200',
-          'rounded-r-full'
-        )}
-      >
-        <Search size={16} strokeWidth={2} aria-hidden="true" />
-      </button>
-    </form>
-  );
+  const openSearch = useUIStore((state) => state.openSearch);
+  return <div className={styles.launcher}>
+    <button className={styles.launchField} onClick={() => openSearch()} aria-label="Open channel search">
+      <span>Search channels</span><Search size={19} aria-hidden="true" />
+    </button>
+    <button className={styles.mic} aria-label="Search by voice" onClick={() => openSearch(true)}><Mic size={19} /></button>
+  </div>;
 }
 
-// Mobile: full-screen search overlay
-export function MobileSearchOverlay() {
-  const { searchOpen, closeSearch } = useUIStore();
+export function ChannelSearchDialog() {
+  const open = useUIStore((state) => state.searchOpen);
+  const user = useAuthStore((state) => state.user);
+  return open ? <SearchDialog key={user?.id ?? 'guest'} /> : null;
+}
+
+type Results = { kind: 'youtube'; channels: ChannelPreview[] } | { kind: 'library'; channels: Channel[] };
+
+function SearchDialog() {
+  const { closeSearch, searchWithVoice, openAuthModal } = useUIStore();
+  const { role, initialized } = useAuthStore();
   const [query, setQuery] = useState('');
-  const inputRef = useRef<HTMLInputElement>(null);
+  const [submitted, setSubmitted] = useState('');
+  const [results, setResults] = useState<Results | null>(null);
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState('');
+  const dialog = useRef<HTMLDialogElement>(null);
+  const input = useRef<HTMLInputElement>(null);
+  const request = useRef<AbortController | null>(null);
+  const parent = role === 'parent';
+  const voice = useChannelVoiceSearch(edit, search);
 
   useEffect(() => {
-    if (!searchOpen) return;
-    const handleKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') {
-        e.preventDefault();
-        closeSearch();
+    const element = dialog.current;
+    element?.showModal();
+    if (searchWithVoice) {
+      let locale = navigator.language;
+      try { locale = localStorage.getItem('channel-voice-language') ?? locale; } catch { /* Use device language. */ }
+      voice.start(locale.startsWith('gu') ? 'gu-IN' : 'en-IN');
+    } else input.current?.focus();
+    return () => { request.current?.abort(); element?.close(); };
+    // Open the dialog and honour the initiating gesture once, on mount.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  function edit(value: string) {
+    request.current?.abort();
+    setQuery(value);
+    setResults(null);
+    setError('');
+    setLoading(false);
+    setSubmitted('');
+  }
+
+  async function search(value: string) {
+    const term = value.trim();
+    if (!initialized || !term) return;
+    request.current?.abort();
+    const controller = new AbortController();
+    request.current = controller;
+    setQuery(term);
+    setSubmitted(term);
+    setResults(null);
+    setLoading(true);
+    setError('');
+    try {
+      let found: Results;
+      if (parent) {
+        const response = await fetch('/api/channels/search?' + new URLSearchParams({ q: term }), {
+          signal: controller.signal, cache: 'no-store',
+        });
+        const data = await response.json();
+        if (!response.ok) throw new Error(data.error || 'YouTube search is unavailable.');
+        found = { kind: 'youtube', channels: data.channels };
+      } else {
+        const rows = await getChannels();
+        found = { kind: 'library', channels: rows.filter((item) => item.is_active &&
+          item.title.toLocaleLowerCase().includes(term.toLocaleLowerCase())) };
       }
-    };
-    document.addEventListener('keydown', handleKeyDown);
-    return () => document.removeEventListener('keydown', handleKeyDown);
-  }, [searchOpen, closeSearch]);
+      if (!controller.signal.aborted) setResults(found);
+    } catch (err) {
+      if (!controller.signal.aborted) setError(err instanceof Error ? err.message : 'Could not search channels. Try again.');
+    } finally {
+      if (!controller.signal.aborted) setLoading(false);
+    }
+  }
 
-  if (!searchOpen) return null;
+  function signIn() { closeSearch(); openAuthModal(); }
 
-  return (
-    <div
-      className={cn(
-        'fixed inset-0 z-[200] flex flex-col',
-        'bg-surface-primary',
-        'animate-in slide-in-from-top duration-200'
-      )}
-      role="dialog"
-      aria-label="Search"
-      aria-modal="true"
-    >
-      {/* Search Header */}
-      <div className="flex items-center gap-3 px-4 pt-4 pb-3 border-b border-border">
-        <button
-          type="button"
-          aria-label="Close search"
-          onClick={closeSearch}
-          className="text-content-secondary hover:text-content-primary min-touch flex items-center justify-center"
-        >
-          <X size={22} aria-hidden="true" />
-        </button>
-        <div
-          className={cn(
-            'flex flex-1 items-center gap-2',
-            'h-10 px-4 rounded-full',
-            'bg-surface-secondary border border-border',
-            'focus-within:border-brand-primary'
-          )}
-        >
-          <Search size={16} className="shrink-0 text-content-disabled" aria-hidden="true" />
-          <input
-            ref={inputRef}
-            autoFocus
-            type="search"
-            value={query}
-            onChange={(e) => setQuery(e.target.value)}
-            placeholder="Search JruJu TV..."
-            aria-label="Search"
-            className={cn(
-              'flex-1 bg-transparent text-fluid-sm text-content-primary',
-              'placeholder:text-content-disabled',
-              'outline-none border-none shadow-none',
-              'focus:outline-none focus:ring-0 focus-visible:outline-none focus-visible:ring-0'
-            )}
-          />
-          {query && (
-            <button
-              type="button"
-              aria-label="Clear search"
-              onClick={() => setQuery('')}
-              className="text-content-disabled hover:text-content-primary"
-            >
-              <X size={14} aria-hidden="true" />
-            </button>
-          )}
+  return <dialog ref={dialog} className={[styles.dialog, library.library, manager.workspace].join(' ')}
+    aria-labelledby="channel-search-title" onCancel={(event) => { event.preventDefault(); closeSearch(); }}
+    onClick={(event) => { if (event.target === dialog.current) closeSearch(); }}>
+    <div className={styles.surface}>
+      <header className={styles.header}>
+        <div className={styles.titleRow}>
+          <span className={styles.youtube}><Youtube size={22} aria-hidden="true" /></span>
+          <h2 id="channel-search-title">{parent ? 'Find a YouTube channel' : 'Search your library'}</h2>
+          <button className={styles.icon} onClick={closeSearch} aria-label="Close search"><X size={20} /></button>
         </div>
-      </div>
-
-      {/* Placeholder results area */}
-      <div className="flex-1 flex items-center justify-center p-8 text-center">
-        <div>
-          <Search size={40} strokeWidth={1} className="mx-auto mb-3 text-content-disabled" aria-hidden="true" />
-          <p className="text-fluid-sm text-content-secondary">
-            {query ? `Searching for "${query}"…` : 'Start typing to search videos, channels & more'}
-          </p>
+        <div className={styles.searchRow}>
+          <form role="search" className={styles.field} onSubmit={(event) => {
+            event.preventDefault(); voice.stop(); void search(query);
+          }}>
+            <input ref={input} type="search" enterKeyHint="search" aria-label="Channel name" value={query}
+              maxLength={120} placeholder="Search channels" onChange={(event) => { voice.stop(); edit(event.target.value); }} />
+            {query && <button type="button" aria-label="Clear search" onClick={() => {
+              voice.stop(); edit(''); input.current?.focus();
+            }}><X size={16} /></button>}
+            <button type="submit" className={styles.submit} aria-label="Search channels" disabled={!query.trim() || !initialized}><Search size={19} /></button>
+          </form>
+          <button className={styles.mic} data-listening={voice.listening} aria-pressed={voice.listening}
+            aria-label={voice.listening ? 'Stop listening' : 'Search by voice'} onClick={() => voice.listening ? voice.stop() : voice.start()}><Mic size={20} /></button>
         </div>
+        <div className={styles.language}><Globe2 size={14} aria-hidden="true" />
+          <label htmlFor="voice-language">Voice language</label>
+          <select id="voice-language" value={voice.language} onChange={(event) => voice.chooseLanguage(event.target.value)}>
+            <option value="en-IN">English</option><option value="gu-IN">ગુજરાતી</option>
+          </select>
+        </div>
+        {(voice.listening || voice.message) && <p className={styles.voiceStatus} role="status">
+          {voice.listening ? (voice.language === 'gu-IN' ? 'સાંભળી રહ્યું છે…' : 'Listening…') : voice.message}
+        </p>}
+      </header>
+      <div className={styles.body} aria-busy={loading}>
+        {loading ? <div className={styles.empty} role="status"><Loader2 className={manager.spinning} /><p>Searching for “{submitted}”…</p></div>
+          : error ? <div className={styles.empty} role="alert"><p>{error}</p><button className={manager.secondary} onClick={() => search(query)}>Try again</button></div>
+          : results?.channels.length === 0 ? <div className={styles.empty} role="status"><Search size={25} />
+            <h3>No channels found</h3><p>Try another spelling or the channel’s name.</p>
+            {role === 'guest' && <button className={manager.primary} onClick={signIn}>Sign in to search YouTube</button>}
+          </div>
+          : results?.kind === 'youtube' ? <div className={styles.results}>
+            <p className="sr-only" role="status">{results.channels.length} channels found for {submitted}</p>
+            {results.channels.map((item, index) => <div key={item.youtube_channel_id}>
+              {index < 2 && <h3 className={styles.groupTitle}>{index === 0 ? 'Top match' : 'Related channels'}</h3>}
+              <ChannelPreviewCard preview={item} searchResult />
+            </div>)}
+          </div>
+          : results?.kind === 'library' ? <div className={styles.results}><h3 className={styles.groupTitle}>Your channels</h3>
+            {results.channels.map((item) => <Link key={item.id} href={'/channels/' + item.id} className={styles.libraryResult} onClick={closeSearch}>
+              <ChannelArtwork src={item.thumbnail_url} className={manager.artwork} /><strong>{item.title}</strong><ArrowUpRight size={18} />
+            </Link>)}</div>
+          : <div className={styles.empty}>
+            <span className={styles.emptyIcon}><Search size={28} strokeWidth={1.6} /></span>
+            <h3>{parent ? 'Which channel are you looking for?' : 'Find a channel in your library'}</h3>
+            <p>{parent ? 'Search by name, then choose a category and add it to your family’s feed.'
+              : 'Type a channel name or tap the microphone.'}</p>
+            {parent && !query && <button className={styles.suggestion} onClick={() => { voice.stop(); void search('Mr Indian Hacker'); }}>
+              <Search size={14} />Mr Indian Hacker<ArrowUpRight size={14} />
+            </button>}
+            {role === 'guest' && <button className={manager.primary} onClick={signIn}>Sign in to search YouTube</button>}
+          </div>}
       </div>
     </div>
-  );
+  </dialog>;
 }
-
