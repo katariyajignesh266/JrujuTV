@@ -29,10 +29,20 @@ function HomeFeed() {
   const [hasMore, setHasMore] = useState(false);
   const [allChannelsSynced, setAllChannelsSynced] = useState(true);
   const [activeCategory, setActiveCategory] = useState('All');
-  const [fetchError, setFetchError] = useState<string | null>(null);
+  const [fetchError, setFetchError] = useState<{ message: string; append: boolean } | null>(null);
 
   const nextCursorRef = useRef<string | null>(null);
   const pageRef = useRef(1);
+  const importVersion = useRef(0);
+  const hasVideos = videos.length > 0;
+
+  const selectCategory = useCallback((category: string) => {
+    request.current?.abort();
+    setLoading(true);
+    setVideos([]);
+    setFetchError(null);
+    setActiveCategory(category);
+  }, []);
 
   const fetchFeed = useCallback(
     async (
@@ -44,9 +54,11 @@ function HomeFeed() {
       request.current?.abort();
       const controller = new AbortController();
       request.current = controller;
+      const versionAtStart = importVersion.current;
       try {
-        if (pageNum === 1) setLoading(true);
-        else setLoadingMore(true);
+        setLoading(!append);
+        setLoadingMore(append);
+        setFetchError(null);
 
         // A new document gets a new shuffle. Pagination and client-side navigation reuse its seed.
         const seed = Math.floor(window.performance.timeOrigin);
@@ -66,7 +78,7 @@ function HomeFeed() {
         if (!append && Array.isArray(data.categories)) {
           setCategories(data.categories);
           if (activeCategory !== 'All' && !data.categories.includes(activeCategory)) {
-            setActiveCategory('All');
+            selectCategory('All');
             return;
           }
         }
@@ -81,51 +93,58 @@ function HomeFeed() {
             setVideos(data.videos);
           }
 
-          setHasMore(Boolean(data.hasMore));
+          setHasMore(Boolean(data.hasMore) || importVersion.current !== versionAtStart);
           setAllChannelsSynced(data.allChannelsSynced !== false);
           nextCursorRef.current = data.nextCursor || null;
           pageRef.current = pageNum;
-          setFetchError(null);
         }
       } catch (err: any) {
         if (controller.signal.aborted) return;
         console.error('Failed to load home feed:', err);
-        setFetchError(err?.message || 'Could not load videos. Please try again.');
+        setFetchError({ message: err?.message || 'Could not load videos. Please try again.', append });
       } finally {
-        if (request.current === controller) {
+        if (request.current === controller && !controller.signal.aborted) {
           request.current = null;
           setLoading(false);
           setLoadingMore(false);
         }
       }
     },
-    [activeCategory]
+    [activeCategory, selectCategory]
   );
 
   useEffect(() => {
     if (!initialized) return;
     function refresh() {
-      nextCursorRef.current = null;
-      pageRef.current = 1;
-      setHasMore(false);
-      setFetchError(null);
       void fetchFeed();
     }
     refresh();
     window.addEventListener('channel-library-changed', refresh);
-    window.addEventListener('channel-feed-updated', refresh);
     return () => {
       request.current?.abort();
       window.removeEventListener('channel-library-changed', refresh);
-      window.removeEventListener('channel-feed-updated', refresh);
     };
   }, [initialized, fetchFeed]);
 
+  useEffect(() => {
+    if (!initialized) return;
+    function onImport() {
+      if (hasVideos) {
+        // Continue from the current cursor, even if the previous page was the last one.
+        importVersion.current++;
+        setHasMore(true);
+      } else {
+        void fetchFeed();
+      }
+    }
+    window.addEventListener('channel-feed-updated', onImport);
+    return () => window.removeEventListener('channel-feed-updated', onImport);
+  }, [initialized, hasVideos, fetchFeed]);
+
   const handleLoadMore = useCallback(() => {
     if (loading || loadingMore || !hasMore) return;
-    setFetchError(null);
     const nextPage = pageRef.current + 1;
-    fetchFeed(nextPage, true, nextCursorRef.current);
+    return fetchFeed(nextPage, true, nextCursorRef.current);
   }, [loading, loadingMore, hasMore, fetchFeed]);
 
   // Mobile (<768px): give the first video a hero slot so viewers have a clear starting point,
@@ -138,17 +157,12 @@ function HomeFeed() {
     <PageShell>
       <FeedPullToRefresh>
         <CategoryChips categories={['All', ...categories]} activeCategory={activeCategory} onSelect={(category) => {
-          if (category !== activeCategory) {
-            request.current?.abort();
-            setLoading(true);
-            setVideos([]);
-            setActiveCategory(category);
-          }
+          if (category !== activeCategory) selectCategory(category);
         }} />
 
         {/* Video Feed */}
         <section aria-label="Videos feed" className="space-y-5">
-          {loading ? (
+          {loading && !hasVideos ? (
             <div className="space-y-5">
               {/* Mobile Hero Skeleton */}
               <div className="md:hidden">
@@ -169,7 +183,7 @@ function HomeFeed() {
                   <h2 className="font-display font-bold text-lg text-[var(--color-text-primary)]">
                     Could not load your feed
                   </h2>
-                  <p className="text-sm text-[var(--color-text-secondary)]">{fetchError}</p>
+                  <p className="text-sm text-[var(--color-text-secondary)]">{fetchError.message}</p>
                 </div>
                 <button
                   type="button"
@@ -224,7 +238,7 @@ function HomeFeed() {
                 <div className="flex flex-wrap items-center justify-center gap-2.5 pt-1">
                   <button
                     type="button"
-                    onClick={() => setActiveCategory('All')}
+                    onClick={() => selectCategory('All')}
                     className="inline-flex items-center gap-2 min-h-[44px] px-5 py-2.5 rounded-xl text-sm font-semibold bg-[#b43d2d] text-white hover:bg-[#9b3024] active:scale-95 transition-all"
                   >
                     <span>Show All Videos</span>
@@ -254,8 +268,8 @@ function HomeFeed() {
                 <VirtualizedVideoGrid
                   videos={gridVideos}
                   onLoadMore={handleLoadMore}
-                  hasMore={hasMore}
-                  isLoading={loadingMore}
+                  hasMore={hasMore && !fetchError}
+                  isLoading={loading || loadingMore}
                 />
               )}
             </>
@@ -271,15 +285,15 @@ function HomeFeed() {
             </div>
           )}
 
-          {/* Pagination error with retry */}
+          {/* Keep existing cards visible when a refresh or the next page fails. */}
           {fetchError && videos.length > 0 && !loading && !loadingMore && (
             <div className="pt-6 pb-4 flex flex-col items-center gap-3">
               <p className="text-fluid-sm text-red-500 dark:text-red-400 font-medium">
-                {fetchError}
+                {fetchError.message}
               </p>
               <button
                 type="button"
-                onClick={handleLoadMore}
+                onClick={fetchError.append ? handleLoadMore : () => fetchFeed()}
                 className="inline-flex items-center gap-2 min-h-[44px] px-5 py-2.5 rounded-xl text-fluid-sm font-semibold bg-red-500/10 text-red-600 dark:text-red-400 border border-red-500/20 hover:bg-red-500/20 active:scale-95 transition-all"
               >
                 <RefreshCw size={14} />
