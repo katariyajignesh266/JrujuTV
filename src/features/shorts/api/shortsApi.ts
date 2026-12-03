@@ -63,9 +63,7 @@ export async function updateChannelShortsSettings(
 }
 
 /**
- * Report an unplayable short immediately to mark it in the database
- * so it is automatically excluded from all subsequent feeds.
- * Uses Next.js same-origin API route to avoid CORS and Edge Function deployment hurdles.
+ * Compatibility endpoint for callers reporting a viewer-specific playback failure.
  */
 export async function reportUnplayableShort(
   videoId: string,

@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { confirmedPlayback, pauseActivity } from '@/lib/activity/childActivity';
-import { recordShortProgress, reportUnplayableShort } from '../api/shortsApi';
+import { recordShortProgress } from '../api/shortsApi';
 import { shortsSoundMuted, useShortsFeatureStore } from '../store/shortsStore';
 import type { ShortDiagnosticLog, ShortPlaybackState, ShortVideo } from '../types';
 
@@ -182,12 +182,9 @@ export function useShortsPlayerPool(video: ShortVideo | undefined, index: number
           const id = target.getVideoData()?.video_id;
           if (id && id !== current.video.youtube_video_id) return;
           pauseActivity(current.video.youtube_video_id);
-          const permanent = [100, 101, 150].includes(data);
-          transition('ERROR', permanent ? 'This video is unavailable in the YouTube player.' : 'YouTube could not start this video.', data);
-          if (permanent) {
-            void reportUnplayableShort(current.video.id, 'youtube_error_' + data);
-            onSkip.current(current.index);
-          }
+          const unavailable = [100, 101, 150].includes(data);
+          transition('ERROR', unavailable ? 'This video is unavailable in the YouTube player.' : 'YouTube could not start this video.', data);
+          if (unavailable) onSkip.current(current.index);
         },
       } });
       player.current = instance;

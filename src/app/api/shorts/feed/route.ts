@@ -4,6 +4,7 @@ import path from 'node:path';
 import { createClient as createCatalogClient, type SupabaseClient } from '@supabase/supabase-js';
 import { createClient } from '@/lib/supabase/server';
 import type { ShortVideo } from '@/features/shorts/types';
+import { publicCatalogPage } from '@/features/shorts/api/publicShortsCatalog';
 
 interface Channel {
   id: string;
@@ -97,11 +98,13 @@ async function channelPage(db: SupabaseClient, userId: string | undefined, chann
 
 export async function POST(request: Request) {
   const secret = process.env.SUPABASE_SERVICE_ROLE_KEY;
-  if (!secret || !process.env.YOUTUBE_API_KEY) return Response.json({ error: 'Shorts catalog is not configured' }, { status: 503 });
   const body = await request.json().catch(() => null);
   if (!Number.isSafeInteger(body?.seed)) return Response.json({ error: 'Invalid feed seed' }, { status: 400 });
   try {
     const session = await createClient();
+    if (!secret || !process.env.YOUTUBE_API_KEY || String(body.cursor ?? '').startsWith('catalog:')) {
+      return await publicCatalogPage(session, body.seed, body.cursor, nativeFile);
+    }
     const { data: { user }, error } = await session.auth.getUser();
     if (error && error.name !== 'AuthSessionMissingError') return Response.json({ error: 'Session unavailable' }, { status: 401 });
     // Signed-in viewers use their own RLS policies. The existing guest feed
@@ -135,6 +138,9 @@ export async function POST(request: Request) {
       positions[channels[index].id] = result.value.position;
       return [result.value];
     });
+    if (channels.length && !pages.length && body.cursor == null) {
+      return await publicCatalogPage(session, body.seed, null, nativeFile);
+    }
     if (channels.length && !pages.length) throw new Error('Shorts lists unavailable');
     for (let i = 0; i < take; i++) {
       for (const page of pages) {

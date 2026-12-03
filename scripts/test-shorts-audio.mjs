@@ -1,5 +1,6 @@
 // Run against a local production build with CHROME_PATH and optional BASE_URL.
 import assert from 'node:assert/strict';
+import { readFile } from 'node:fs/promises';
 import puppeteer from 'puppeteer-core';
 
 const base = process.env.BASE_URL || 'http://127.0.0.1:3000';
@@ -7,45 +8,14 @@ const executablePath = process.env.CHROME_PATH || 'C:/Program Files/Google/Chrom
 const browser = await puppeteer.launch({ executablePath, headless: true });
 const nav = 'nav[aria-label="Mobile navigation"]';
 
-async function makeClip() {
-  const page = await browser.newPage();
-  try {
-    // Record our own clip with a real audio track. Only the fixture tab is activated.
-    const bytes = await page.evaluate(async () => {
-      const canvas = document.createElement('canvas');
-      canvas.width = 90;
-      canvas.height = 160;
-      const ctx = canvas.getContext('2d');
-      const stream = canvas.captureStream(10);
-      const audio = new AudioContext();
-      await audio.resume();
-      const dest = audio.createMediaStreamDestination();
-      const tone = audio.createOscillator();
-      tone.connect(dest);
-      tone.start();
-      stream.addTrack(dest.stream.getAudioTracks()[0]);
-      const chunks = [];
-      const recorder = new MediaRecorder(stream, { mimeType: 'video/webm;codecs=vp8,opus' });
-      recorder.ondataavailable = event => chunks.push(event.data);
-      const done = new Promise(resolve => { recorder.onstop = resolve; });
-      recorder.start();
-      const paint = setInterval(() => { ctx.fillStyle = Date.now() % 2 ? 'red' : 'blue'; ctx.fillRect(0, 0, 90, 160); }, 80);
-      await new Promise(resolve => setTimeout(resolve, 1800));
-      clearInterval(paint);
-      recorder.stop();
-      await done;
-      tone.stop();
-      stream.getTracks().forEach(track => track.stop());
-      await audio.close();
-      return Array.from(new Uint8Array(await new Blob(chunks).arrayBuffer()));
-    });
-    return Buffer.from(bytes);
-  } finally { await page.close(); }
-}
-
 async function fixturePage(clip) {
   const context = await browser.createBrowserContext();
   const page = await context.newPage();
+  page.on('console', message => {
+    if (message.type() === 'warn' && message.text().startsWith('[ShortsV2Pool] Media error')) {
+      console.warn(message.text());
+    }
+  });
   await page.setViewport({ width: 390, height: 844, isMobile: true, hasTouch: true });
   await page.setBypassServiceWorker(true);
   const videos = Array.from({ length: 7 }, (_, index) => ({
@@ -89,7 +59,8 @@ async function expectPlayback(page, index, muted) {
 }
 
 try {
-  const clip = await makeClip();
+  // Three seconds of synthetic blue video with a 440 Hz audio track.
+  const clip = await readFile(new URL('./fixtures/short-with-audio.webm', import.meta.url));
   const page = await fixturePage(clip);
   await page.goto(base, { waitUntil: 'networkidle2' });
   await page.tap(nav + ' a[href="/shorts"]');

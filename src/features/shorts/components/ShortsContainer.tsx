@@ -165,17 +165,12 @@ export function ShortsContainer() {
 
     const observer = new IntersectionObserver(
       (entries) => {
-        entries.forEach((entry) => {
-          if (entry.isIntersecting) {
-            const raw = entry.target.getAttribute('data-index');
-            if (raw !== null) {
-              const index = parseInt(raw, 10);
-              if (!isNaN(index) && index >= 0) {
-                setActiveIndex(index);
-              }
-            }
-          }
-        });
+        // An adjacent card touching the viewport edge may report
+        // isIntersecting with zero visible pixels on the first notification.
+        if (container.clientHeight && entries.some(entry => entry.intersectionRatio >= 0.5)) {
+          const centered = Math.round(container.scrollTop / container.clientHeight);
+          setActiveIndex(Math.max(0, Math.min(centered, videos.length - 1)));
+        }
       },
       {
         root: container,
