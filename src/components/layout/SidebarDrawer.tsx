@@ -6,6 +6,7 @@ import { useUIStore } from '@/store/uiStore';
 import { useAuthStore } from '@/store/authStore';
 import { usePWAStore } from '@/store/pwaStore';
 import { MAIN_NAV, SIDEBAR_BOTTOM_NAV } from '@/constants/nav';
+import { enterShorts } from '@/features/shorts/store/shortsStore';
 import { cn } from '@/lib/cn';
 import { useRef, useEffect } from 'react';
 import { PanelLeftClose, PanelLeftOpen } from 'lucide-react';
@@ -72,6 +73,7 @@ export function SidebarDrawer() {
                 <li key={item.id} className={cn(!sidebarOpen && 'w-full flex justify-center')}>
                   <Link
                     href={item.href}
+                    onNavigate={item.id === 'shorts' && !isActive ? enterShorts : undefined}
                     aria-label={item.label}
                     aria-current={isActive ? 'page' : undefined}
                     title={!sidebarOpen ? item.label : undefined}

@@ -4,14 +4,11 @@
 import { create } from 'zustand';
 
 interface ShortsStoreState {
-  // Session audio state: starts muted for browser autoplay policy compliance
+  // An explicit preference survives navigation. A browser denial is temporary.
   isMuted: boolean;
   setMuted: (muted: boolean) => void;
-  toggleMute: () => void;
-
-  // Once user taps anywhere, audio is unlocked and subsequent shorts autoplay with sound
-  hasUserGestureUnlocked: boolean;
-  setGestureUnlocked: (unlocked: boolean) => void;
+  autoplayMuted: boolean;
+  setAutoplayMuted: (blocked: boolean) => void;
 
   // Active item tracking
   activeIndex: number;
@@ -23,12 +20,10 @@ interface ShortsStoreState {
 }
 
 export const useShortsFeatureStore = create<ShortsStoreState>((set) => ({
-  isMuted: true,
-  setMuted: (muted) => set({ isMuted: muted }),
-  toggleMute: () => set((state) => ({ isMuted: !state.isMuted, hasUserGestureUnlocked: true })),
-
-  hasUserGestureUnlocked: false,
-  setGestureUnlocked: (unlocked) => set({ hasUserGestureUnlocked: unlocked, isMuted: !unlocked }),
+  isMuted: false,
+  setMuted: (muted) => set({ isMuted: muted, autoplayMuted: false }),
+  autoplayMuted: false,
+  setAutoplayMuted: (autoplayMuted) => set({ autoplayMuted }),
 
   activeIndex: 0,
   setActiveIndex: (index) => set({ activeIndex: index }),
@@ -41,3 +36,12 @@ export const useShortsFeatureStore = create<ShortsStoreState>((set) => ({
       return { unplayableVideoIds: next };
     }),
 }));
+
+export function shortsSoundMuted() {
+  const { isMuted, autoplayMuted } = useShortsFeatureStore.getState();
+  return isMuted || autoplayMuted;
+}
+
+export function enterShorts() {
+  useShortsFeatureStore.getState().setAutoplayMuted(false);
+}

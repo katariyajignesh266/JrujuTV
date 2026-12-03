@@ -3,8 +3,8 @@
 
 import { confirmedPlayback, pauseActivity } from '@/lib/activity/childActivity';
 import { useEffect, useRef, useState, useCallback } from 'react';
-import { useShortsFeatureStore } from '../store/shortsStore';
-import { recordShortProgress, reportUnplayableShort } from '../api/shortsApi';
+import { shortsSoundMuted, useShortsFeatureStore } from '../store/shortsStore';
+import { recordShortProgress } from '../api/shortsApi';
 import { ShortVideo } from '../types';
 
 export type V2ReadinessState =
@@ -84,10 +84,10 @@ export interface V2PoolDebugInfo {
 
 export function useShortsV2PlayerPool(
   videos: ShortVideo[],
+  isNative: (video: ShortVideo | undefined, index: number) => boolean,
   onSkipError?: (index: number) => void
 ) {
-  const { isMuted, activeIndex, hasUserGestureUnlocked, setGestureUnlocked } =
-    useShortsFeatureStore();
+  const activeIndex = useShortsFeatureStore(state => state.activeIndex);
 
   const [readyMap, setReadyMap] = useState<Record<number, boolean>>({});
   const [playingMap, setPlayingMap] = useState<Record<number, boolean>>({});
@@ -141,10 +141,8 @@ export function useShortsV2PlayerPool(
   videosRef.current = videos;
   const activeIndexRef = useRef<number>(activeIndex);
   activeIndexRef.current = activeIndex;
-  const isMutedRef = useRef<boolean>(isMuted);
-  isMutedRef.current = isMuted;
-  const hasUserGestureUnlockedRef = useRef<boolean>(hasUserGestureUnlocked);
-  hasUserGestureUnlockedRef.current = hasUserGestureUnlocked;
+  const isNativeRef = useRef(isNative);
+  isNativeRef.current = isNative;
   const onSkipErrorRef = useRef(onSkipError);
   onSkipErrorRef.current = onSkipError;
 
@@ -250,7 +248,7 @@ export function useShortsV2PlayerPool(
     if (userPausedElementRef.current === el) return;
 
     try {
-      if (hasUserGestureUnlockedRef.current && !isMutedRef.current) {
+      if (!shortsSoundMuted()) {
         el.muted = false;
         el.volume = 1.0;
       } else {
@@ -267,11 +265,11 @@ export function useShortsV2PlayerPool(
               userPausedElementRef.current === el ||
               !hostContainersRef.current.get(index)?.contains(el)
             ) return;
-            el.muted = true;
-            if (!useShortsFeatureStore.getState().isMuted) {
-              useShortsFeatureStore.getState().setMuted(true);
+            if (!el.muted) {
+              useShortsFeatureStore.getState().setAutoplayMuted(true);
+              el.muted = true;
+              el.play().catch(() => setStatusMap(prev => ({ ...prev, [index]: 'PAUSED' })));
             }
-            el.play().catch(() => {});
           } else if (err.name === 'AbortError') {
             // 2. AbortError: play() was interrupted by scroll/pause -> ignore normal transition
           } else {
@@ -287,7 +285,7 @@ export function useShortsV2PlayerPool(
   // Create, prepare & prebuffer a native HTML5 video element
   const prepareVideoElement = useCallback(
     (index: number, video: ShortVideo, priority: 'active' | 'preload' = 'preload') => {
-      if (!video?.storage_url) return null;
+      if (!video?.storage_url || !isNativeRef.current(video, index)) return null;
 
       let el = videoElementsRef.current.get(index);
       let state = elementStatesRef.current.get(index);
@@ -447,6 +445,7 @@ export function useShortsV2PlayerPool(
         // Detect first frame painted via requestVideoFrameCallback
         if ('requestVideoFrameCallback' in el!) {
           (el as any).requestVideoFrameCallback(() => {
+            if (videoElementsRef.current.get(index) !== el) return;
             if (curr) {
               curr.firstFrameRendered = true;
               const scrollStart = scrollStartTimesRef.current.get(index);
@@ -496,7 +495,8 @@ export function useShortsV2PlayerPool(
       };
 
       const handleError = () => {
-        if (videoElementsRef.current.get(index) === el) pauseActivity(video.youtube_video_id || video.id);
+        if (videoElementsRef.current.get(index) !== el) return;
+        pauseActivity(video.youtube_video_id || video.id);
         const curr = elementStatesRef.current.get(index);
         const mediaError = el?.error;
         const code = mediaError?.code ?? null;
@@ -518,17 +518,14 @@ export function useShortsV2PlayerPool(
           curr.retryCount += 1;
           console.log(`[ShortsV2Pool] Retrying index ${index} (attempt ${curr.retryCount})...`);
           setTimeout(() => {
-            if (videoElementsRef.current.has(index)) {
+            if (videoElementsRef.current.get(index) === el) {
               el?.load();
             }
           }, 500);
           return;
         }
 
-        // Notify backend & mark unplayable if permanent
-        reportUnplayableShort(video.id, `v2_media_error_${code || 'unknown'}`);
-
-        // Notify parent of fallback / skip
+        // The YouTube copy can still play if the native source fails.
         onSkipErrorRef.current?.(index);
       };
 
@@ -576,8 +573,7 @@ export function useShortsV2PlayerPool(
       if (!containerEl) {
         // Container unmounted: clean host reference
         hostContainersRef.current.delete(index);
-        const state = elementStatesRef.current.get(index);
-        if (state) state.isAttached = false;
+        teardownElement(index);
         return;
       }
 
@@ -595,7 +591,7 @@ export function useShortsV2PlayerPool(
         if (state) state.isAttached = true;
       }
     },
-    [prepareVideoElement]
+    [prepareVideoElement, teardownElement]
   );
 
   // Programmatically pause all V2 videos (used for mutual exclusion when V1 is active)
@@ -743,18 +739,14 @@ export function useShortsV2PlayerPool(
     teardownElement,
   ]);
 
-  // Audio mute/unmute synchronization when user gesture or mute changes
-  useEffect(() => {
+  const syncSound = useCallback(() => {
     const activeEl = videoElementsRef.current.get(activeIndex);
     if (!activeEl || !hostContainersRef.current.get(activeIndex)?.contains(activeEl)) return;
 
-    if (hasUserGestureUnlocked && !isMuted) {
-      activeEl.muted = false;
-      activeEl.volume = 1.0;
-    } else {
-      activeEl.muted = true;
-    }
-  }, [activeIndex, isMuted, hasUserGestureUnlocked]);
+    activeEl.muted = shortsSoundMuted();
+    activeEl.volume = 1;
+    if (activeEl.paused && userPausedElementRef.current !== activeEl) safePlayVideo(activeEl, activeIndex);
+  }, [activeIndex, safePlayVideo]);
 
   const togglePlayback = useCallback(() => {
     const activeEl = videoElementsRef.current.get(activeIndex);
@@ -767,27 +759,6 @@ export function useShortsV2PlayerPool(
       activeEl.pause();
     }
   }, [activeIndex, safePlayVideo]);
-
-  // Handle tap gesture anywhere on the video
-  const handleUserGesturePlayback = useCallback(() => {
-    const activeEl = videoElementsRef.current.get(activeIndex);
-    if (!activeEl) return;
-
-    try {
-      if (!hasUserGestureUnlocked) {
-        // First tap unlocks audio for the entire session
-        userPausedElementRef.current = null;
-        setGestureUnlocked(true);
-        activeEl.muted = false;
-        activeEl.volume = 1.0;
-        activeEl.play().catch(() => {});
-      } else {
-        togglePlayback();
-      }
-    } catch {
-      // ignore
-    }
-  }, [activeIndex, hasUserGestureUnlocked, setGestureUnlocked, togglePlayback]);
 
   // Explicit retry action for UI error card
   const retryVideo = useCallback(
@@ -833,6 +804,7 @@ export function useShortsV2PlayerPool(
           const video = activeVideoRef.current;
           if (video) {
             recordShortProgress(video.id, watchedSecondsRef.current, pct);
+            watchedSecondsRef.current = 0;
           }
         }
       }
@@ -875,7 +847,7 @@ export function useShortsV2PlayerPool(
     errorMap,
     progressMap,
     togglePlayback,
-    handleUserGesturePlayback,
+    syncSound,
     retryVideo,
     debugInfo,
   };

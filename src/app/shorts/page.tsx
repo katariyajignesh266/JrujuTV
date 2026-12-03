@@ -1,19 +1,9 @@
-// src/app/shorts/page.tsx
 'use client';
 
-import dynamic from 'next/dynamic';
-import { ShortsLoading, ShortsStage } from '@/features/shorts/components/ShortsStage';
-
-const ShortsContainer = dynamic(
-  () => import('@/features/shorts/components/ShortsContainer').then((m) => m.ShortsContainer),
-  {
-    ssr: false,
-    loading: () => (
-      <ShortsStage><ShortsLoading /></ShortsStage>
-    ),
-  }
-);
+import { ShortsContainer } from '@/features/shorts/components/ShortsContainer';
+import { useAuthStore } from '@/store/authStore';
 
 export default function ShortsPage() {
-  return <ShortsContainer />;
+  const viewer = useAuthStore(state => state.user?.id ?? 'guest');
+  return <ShortsContainer key={viewer} />;
 }

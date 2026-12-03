@@ -5,6 +5,7 @@ import { usePathname } from 'next/navigation';
 import { useUIStore } from '@/store/uiStore';
 import { useAuthStore } from '@/store/authStore';
 import { MOBILE_BOTTOM_NAV } from '@/constants/nav';
+import { enterShorts } from '@/features/shorts/store/shortsStore';
 import { cn } from '@/lib/cn';
 
 export function BottomNavBar() {
@@ -53,6 +54,7 @@ export function BottomNavBar() {
             <li key={item.id} className="flex-1 min-w-0 flex items-center justify-center">
               <Link
                 href={isProfile && role === 'guest' ? '#' : item.href}
+                onNavigate={item.id === 'shorts' && !isShorts ? enterShorts : undefined}
                 onClick={handleClick}
                 aria-label={isAuthUser ? 'You' : item.label}
                 aria-current={isActive ? 'page' : undefined}

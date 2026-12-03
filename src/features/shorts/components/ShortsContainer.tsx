@@ -1,11 +1,11 @@
 // src/features/shorts/components/ShortsContainer.tsx
 'use client';
 
-import React, { useRef, useEffect, useCallback, useState } from 'react';
+import React, { useRef, useEffect, useLayoutEffect, useCallback, useState } from 'react';
 import { LoaderCircle } from 'lucide-react';
 import { selectActivityVideo } from '@/lib/activity/childActivity';
 import { useAuthStore } from '@/store/authStore';
-import { useShortsFeatureStore } from '../store/shortsStore';
+import { shortsSoundMuted, useShortsFeatureStore } from '../store/shortsStore';
 import { useShortsFeedQuery } from '../hooks/useShortsFeedQuery';
 import { useShortsPlayerPool } from '../hooks/useShortsPlayerPool';
 import { useShortsV2PlayerPool } from '../hooks/useShortsV2PlayerPool';
@@ -19,11 +19,11 @@ import styles from './Shorts.module.css';
 
 export function ShortsContainer() {
   const { initialized } = useAuthStore();
-  const { activeIndex, setActiveIndex, markVideoUnplayable } = useShortsFeatureStore();
+  const { activeIndex, setActiveIndex, markVideoUnplayable, autoplayMuted } = useShortsFeatureStore();
 
-  const isV2FeatureFlag = process.env.NEXT_PUBLIC_SHORTS_V2 === 'true';
+  const isV2FeatureFlag = process.env.NEXT_PUBLIC_SHORTS_V2 !== 'false';
   const [isDebugMode, setIsDebugMode] = useState(false);
-  const [v2FallbackMap, setV2FallbackMap] = useState<Record<number, boolean>>({});
+  const [v2FallbackMap, setV2FallbackMap] = useState<Record<string, boolean>>({});
 
   useEffect(() => {
     if (typeof window !== 'undefined') {
@@ -37,7 +37,7 @@ export function ShortsContainer() {
     loading,
     loadFailed,
     loadingMore,
-    loadMore,
+    loadMore, moreFailed,
     replayShorts,
     refetch,
   } = useShortsFeedQuery(initialized);
@@ -73,9 +73,9 @@ export function ShortsContainer() {
 
   // Helper to check if a video item qualifies for V2
   const isVideoV2 = useCallback(
-    (video: ShortVideo | undefined, index: number) => {
+    (video: ShortVideo | undefined) => {
       if (!isV2FeatureFlag) return false;
-      if (v2FallbackMap[index]) return false;
+      if (!video || v2FallbackMap[video.id]) return false;
       return !!video?.storage_url && video?.media_status === 'ready';
     },
     [isV2FeatureFlag, v2FallbackMap]
@@ -85,9 +85,9 @@ export function ShortsContainer() {
     (index: number) => {
       const vid = videos[index];
       // If error occurs on V2 and YouTube ID is available, fall back to V1 seamlessly!
-      if (isVideoV2(vid, index) && vid?.youtube_video_id) {
+      if (isVideoV2(vid) && vid?.youtube_video_id) {
         console.warn(`[ShortsContainer] V2 playback failed on index ${index}. Switching to V1 YouTube fallback.`);
-        setV2FallbackMap((prev) => ({ ...prev, [index]: true }));
+        setV2FallbackMap((prev) => ({ ...prev, [vid.id]: true }));
         return;
       }
 
@@ -103,49 +103,60 @@ export function ShortsContainer() {
     [videos, activeIndex, isVideoV2, markVideoUnplayable, scrollToIndex]
   );
 
-  // V1 YouTube IFrame Pool (Fallback)
-  const {
-    attachPlayer: attachV1Player,
-    pauseAllV1Players,
-    playingIndices: v1PlayingIndices,
-    errorMap: v1ErrorMap,
-    progressMap: v1ProgressMap,
-    statusMap: v1StatusMap,
-    togglePlayback: toggleV1Playback,
-    handleUserGesturePlayback: handleV1Gesture,
-    retryV1Player,
-    getDiagnosticLogs,
-  } = useShortsPlayerPool(videos, handleSkipError);
+  const currentVideo = videos[activeIndex];
+  const isCurrentActiveV2 = isVideoV2(currentVideo);
+  const youtube = useShortsPlayerPool(isCurrentActiveV2 ? undefined : currentVideo, activeIndex, handleSkipError);
+  const surfaceRef = useRef<HTMLDivElement | null>(null);
+  const { attachPlayer } = youtube;
+  const attachSurface = useCallback((el: HTMLDivElement | null) => {
+    surfaceRef.current = el;
+    attachPlayer(el);
+  }, [attachPlayer]);
+
+  // Keep the iframe in the same DOM node. Its box scrolls with the selected
+  // card, including when the caption wraps or the phone changes orientation.
+  useLayoutEffect(() => {
+    const track = scrollContainerRef.current;
+    const target = itemRefs.current[activeIndex]?.querySelector('[data-aperture]');
+    const surface = surfaceRef.current;
+    if (!track || !target || !surface) return;
+    const align = () => {
+      const box = target.getBoundingClientRect();
+      const root = track.getBoundingClientRect();
+      Object.assign(surface.style, {
+        top: (box.top - root.top + track.scrollTop) + 'px', left: (box.left - root.left) + 'px',
+        width: box.width + 'px', height: box.height + 'px',
+      });
+    };
+    align();
+    const observer = new ResizeObserver(align);
+    observer.observe(target);
+    observer.observe(track);
+    return () => observer.disconnect();
+  }, [activeIndex, currentVideo, isCurrentActiveV2]);
 
   // V2 Native Video Pool (Instant, Zero-Spinner)
   const {
     attachV2Container,
-    pauseAllV2Videos,
     firstFrameMap: v2FirstFrameMap,
     errorMap: v2ErrorMap,
     progressMap: v2ProgressMap,
     statusMap: v2StatusMap,
     togglePlayback: toggleV2Playback,
-    handleUserGesturePlayback: handleV2Gesture,
+    syncSound: syncNativeSound,
     retryVideo: retryV2Video,
     debugInfo: v2DebugInfo,
-  } = useShortsV2PlayerPool(videos, handleSkipError);
+  } = useShortsV2PlayerPool(videos, isVideoV2, handleSkipError);
 
   // Determine active item engine
-  const currentVideo = videos[activeIndex];
   useEffect(() => {
     if (currentVideo) selectActivityVideo(currentVideo.youtube_video_id || currentVideo.id);
   }, [currentVideo]);
-  const isCurrentActiveV2 = isVideoV2(currentVideo, activeIndex);
-
-  // Mutual exclusion: ensure V1 and V2 never play simultaneously
-  useEffect(() => {
-    if (isCurrentActiveV2) {
-      pauseAllV1Players();
-    } else {
-      pauseAllV2Videos();
-    }
-  }, [activeIndex, isCurrentActiveV2, pauseAllV1Players, pauseAllV2Videos]);
+  const toggleSound = () => {
+    useShortsFeatureStore.getState().setMuted(!shortsSoundMuted());
+    if (isCurrentActiveV2) syncNativeSound();
+    else youtube.syncSound();
+  };
 
   // 1. Primary IntersectionObserver to detect currently visible Short
   useEffect(() => {
@@ -234,7 +245,7 @@ export function ShortsContainer() {
 
     sentinelObserver.observe(sentinel);
     return () => sentinelObserver.disconnect();
-  }, [loadMore]);
+  }, [loading, loadMore]);
 
   // 4. Desktop keyboard navigation (Arrow Up / Arrow Down)
   useEffect(() => {
@@ -285,7 +296,7 @@ export function ShortsContainer() {
   }, [handleNext, handlePrev]);
 
   return (
-    <ShortsStage showSound={!loading && !loadFailed && videos.length > 0}>
+    <ShortsStage onSound={!loading && !loadFailed && videos.length ? toggleSound : undefined}>
       {isDebugMode && (
         <ShortsDebugOverlay
           debugInfo={v2DebugInfo}
@@ -295,8 +306,8 @@ export function ShortsContainer() {
           currentStorageUrl={currentVideo?.storage_url || null}
           currentVideoId={currentVideo?.id || currentVideo?.youtube_video_id || ''}
           totalLoaded={videos.length}
-          v1DiagnosticLogs={getDiagnosticLogs()}
-          v1ErrorMap={v1ErrorMap}
+          v1DiagnosticLogs={Array.from(youtube.logs.values())}
+          v1ErrorMap={youtube.error ? { [activeIndex]: youtube.error } : {}}
           v2ErrorMap={v2ErrorMap}
         />
       )}
@@ -306,9 +317,12 @@ export function ShortsContainer() {
         <div className={styles.viewer}>
           <div ref={scrollContainerRef} id="shorts-track" tabIndex={0} role="feed"
             aria-label="Shorts video feed" className={`shorts-container-track ${styles.track}`}>
+            {currentVideo && !isCurrentActiveV2 && <div ref={attachSurface} className={styles.youtubeSurface}
+              style={{ visibility: youtube.error ? 'hidden' : 'visible' }} />}
             {videos.map((video, index) => {
-              const isV2 = isVideoV2(video, index);
-              const status = isV2 ? v2StatusMap[index] : v1StatusMap[index];
+              const isV2 = isVideoV2(video);
+              const active = index === activeIndex;
+              const status = isV2 ? v2StatusMap[index] : active ? youtube.status : 'IDLE';
               return (
                 <div key={video.id || video.youtube_video_id} data-index={index}
                   ref={(el) => { itemRefs.current[index] = el; }}
@@ -319,15 +333,14 @@ export function ShortsContainer() {
                     isActive={index === activeIndex}
                     isMounted={index >= activeIndex - 1 && index <= activeIndex + 2}
                     isV2={isV2}
-                    hasFrame={isV2 ? !!v2FirstFrameMap[index] : !!v1PlayingIndices[index]}
+                    hasFrame={isV2 ? !!v2FirstFrameMap[index] : active && youtube.hasFrame}
                     isPlaying={status === 'PLAYING'}
-                    progressPercent={(isV2 ? v2ProgressMap : v1ProgressMap)[index] ?? 0}
-                    errorMessage={(isV2 ? v2ErrorMap : v1ErrorMap)[index] ?? null}
-                    onAttachContainer={attachV1Player}
+                    progressPercent={isV2 ? v2ProgressMap[index] ?? 0 : active ? youtube.progress : 0}
+                    errorMessage={isV2 ? v2ErrorMap[index] ?? null : active ? youtube.error : null}
                     onAttachV2Container={attachV2Container}
-                    onGestureTap={isV2 ? handleV2Gesture : handleV1Gesture}
-                    onTogglePlayback={isV2 ? toggleV2Playback : toggleV1Playback}
-                    onRetry={() => isV2 ? retryV2Video(index) : retryV1Player(index)}
+                    onGestureTap={autoplayMuted ? toggleSound : isV2 ? toggleV2Playback : youtube.togglePlayback}
+                    onTogglePlayback={isV2 ? toggleV2Playback : youtube.togglePlayback}
+                    onRetry={() => isV2 ? retryV2Video(index) : youtube.retry()}
                   />
                 </div>
               );
@@ -335,6 +348,7 @@ export function ShortsContainer() {
             <div ref={sentinelRef} className={styles.sentinel}>
               {loadingMore && <LoaderCircle size={16} aria-label="Loading more shorts" />}
             </div>
+            {moreFailed && <button type="button" onClick={loadMore} className={styles.secondaryButton}>Retry loading more Shorts</button>}
           </div>
           <ShortsQueue videos={videos} activeIndex={activeIndex} onSelect={scrollToIndex} />
         </div>

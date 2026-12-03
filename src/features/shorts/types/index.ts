@@ -50,7 +50,5 @@ export interface ShortVideo {
 
 export interface FeedResponse {
   videos: ShortVideo[];
-  has_more: boolean;
-  next_cursor: number | null;
-  total: number;
+  next_cursor: string | null;
 }

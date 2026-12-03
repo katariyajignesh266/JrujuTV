@@ -1,6 +1,6 @@
 'use client';
 
-import { memo, useEffect, useRef } from 'react';
+import { memo } from 'react';
 import { CircleAlert, LoaderCircle, Pause, Play, Radio, RotateCcw } from 'lucide-react';
 import { formatDuration } from '@/lib/formatters';
 import { useShortsFeatureStore } from '../store/shortsStore';
@@ -19,7 +19,6 @@ interface ShortsItemProps {
   isPlaying: boolean;
   progressPercent: number;
   errorMessage: string | null;
-  onAttachContainer: (index: number, el: HTMLDivElement | null) => void;
   onAttachV2Container: (index: number, el: HTMLDivElement | null) => void;
   onGestureTap: () => void;
   onTogglePlayback: () => void;
@@ -28,10 +27,9 @@ interface ShortsItemProps {
 
 export const ShortsItem = memo(function ShortsItem({
   video, index, isActive, isMounted, isV2, hasFrame, isPlaying, progressPercent,
-  errorMessage, onAttachContainer, onAttachV2Container, onGestureTap, onTogglePlayback, onRetry,
+  errorMessage, onAttachV2Container, onGestureTap, onTogglePlayback, onRetry,
 }: ShortsItemProps) {
-  const frameRef = useRef<HTMLDivElement>(null);
-  const unlocked = useShortsFeatureStore((state) => state.hasUserGestureUnlocked);
+  const autoplayMuted = useShortsFeatureStore((state) => state.autoplayMuted);
   const poster = video.poster_url || video.thumbnail_url;
   const channel = video.channel?.title || video.channelName;
   const avatar = video.channel?.thumbnail_url || video.channelAvatarUrl;
@@ -40,24 +38,16 @@ export const ShortsItem = memo(function ShortsItem({
   const progress = Number.isFinite(progressPercent) ? Math.max(0, Math.min(100, progressPercent)) : 0;
   const playbackLabel = isPlaying ? 'Pause short' : 'Play short';
 
-  useEffect(() => {
-    if (isV2 || !isMounted) return;
-    onAttachContainer(index, frameRef.current);
-    return () => onAttachContainer(index, null);
-  }, [index, isV2, isMounted, onAttachContainer]);
-
   return (
     <article className={styles.item} aria-label={title} inert={!isActive}>
       <div className={styles.picture}>
         {isMounted && poster && (
           <div className={styles.ambient} aria-hidden="true" style={{ backgroundImage: `url(${JSON.stringify(poster)})` }} />
         )}
-        <div className={styles.aperture}>
-          {isMounted && (isV2 ? (
+        <div className={styles.aperture} data-aperture>
+          {isMounted && isV2 && (
             <ShortsVideoPlayer index={index} isActive={isActive} onAttachContainer={onAttachV2Container} />
-          ) : (
-            <div ref={frameRef} className="shorts-player-frame" />
-          ))}
+          )}
           {isMounted && poster && (
             // eslint-disable-next-line @next/next/no-img-element
             <img className={styles.poster} data-visible={!hasFrame} src={poster} alt="" />
@@ -75,7 +65,7 @@ export const ShortsItem = memo(function ShortsItem({
         ) : (
           <>
             <button type="button" className={styles.gesture} onClick={onGestureTap}
-              aria-label={unlocked ? playbackLabel : 'Play with sound'} tabIndex={-1} />
+              aria-label={autoplayMuted ? 'Play with sound' : playbackLabel} tabIndex={-1} />
             {!hasFrame && <span className={styles.buffering} role="status">
               <LoaderCircle size={22} aria-hidden="true" /><span className="sr-only">Loading video</span>
             </span>}

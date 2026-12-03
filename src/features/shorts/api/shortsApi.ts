@@ -1,30 +1,21 @@
 // src/features/shorts/api/shortsApi.ts
 import { createClient } from '@/lib/supabase/client';
-import { ShortVideo, FeedResponse } from '../types';
+import type { FeedResponse } from '../types';
 
 export async function fetchShortsFeed(
   seed: number,
-  cursor: number = 0,
-  limit: number = 10
+  cursor: string | null = null,
+  signal?: AbortSignal
 ): Promise<FeedResponse> {
-  const supabase = createClient();
-  const { data, error } = await supabase.rpc('get_shorts_feed', {
-    p_seed: seed,
-    p_cursor: cursor,
-    p_limit: limit,
+  const response = await fetch('/api/shorts/feed', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ seed, cursor }),
+    cache: 'no-store',
+    signal,
   });
-
-  if (error) {
-    console.error('Failed to fetch shorts feed from RPC:', error);
-    throw new Error(error.message);
-  }
-
-  return {
-    videos: (data?.videos as ShortVideo[]) || [],
-    has_more: !!data?.has_more,
-    next_cursor: data?.next_cursor ?? null,
-    total: data?.total ?? 0,
-  };
+  if (!response.ok) throw new Error('Failed to load Shorts');
+  return response.json();
 }
 
 export async function recordShortProgress(
