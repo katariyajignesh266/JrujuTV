@@ -38,3 +38,17 @@ The prior session inspected the working tree and applied the SQL files to PGlite
 - Android Gradle 8.13 with SDK 36 and JDK 17 passed testDebugUnitTest, assembleDebug, assembleDebugAndroidTest and the fixture debug build.
 - npm lint, npm build, the dashboard browser suite, existing Shorts and activity suites, both database suites, and the push transport tests passed.
 - Production services remain outside this workspace. Firebase, deployed Supabase Edge Functions, staging migration application, Play review, guardian-consent configuration and a physical or organization-provisioned Android device require external setup. No production service or real family account was changed.
+
+## Hosted Device Control RPC fix — December 6, 2026
+
+- **Objective:** Resolve the parent dashboard error shown at `/device-control`: PostgREST could not find `public.dc_parent(p_action, p_body, p_child, p_device)`.
+- **Approval:** The user explicitly approved applying migrations `027_device_control.sql` and `028_device_notifications.sql` to the Supabase project shown in the screenshot.
+- **Target:** Supabase project `liortxbcrqjqborqqchh`, `JrujuTV / main Production`.
+- **Applied:** Migration 027 created the device-control schema, tables, security policies and parent/device RPCs. Migration 028 created the notification outbox, trigger and service RPCs. `NOTIFY pgrst, 'reload schema'` ran successfully.
+- **Verification:** SQL checks found `public.dc_parent(text,uuid,uuid,jsonb)`, `public.dc_device(text,uuid,text,jsonb)`, `public.dc_claim_notices()` and `public.dc_finish_notice(uuid,uuid,uuid,boolean)`. `has_function_privilege` confirmed authenticated can execute `dc_parent`; RLS is enabled on `device_control.devices` and `device_control.notification_deliveries`. After reloading the local dashboard, the schema-cache error disappeared and the page showed “No devices linked.” No device registration or family data was created.
+- **Editor recovery:** The first 028 editor attempt retained stale SQL and failed. I inspected the target database, confirmed the notification table was absent, cleared the editor buffer, applied 028 once, and verified the resulting table/RPCs.
+- **Continuation agent status:** No sub-agents were active or restorable in this continuation. Earlier Android, backend and frontend work and test results remain recorded above; no duplicate agent work was started.
+- **Local repository:** Before this checkpoint update, branch `main` was clean at `eba6ec0` (`docs(device-control): record Android build and verification`). No application source changes were needed for this hosted schema-cache issue.
+- **Remaining:** The dashboard fix is complete. A linked Android device is still required to verify pairing, inventory and enforcement end to end. Firebase, push deployment and physical-device checks remain external setup items already documented above. No approval is pending.
+- **Latest safe checkpoint / next action:** Both approved migrations and the PostgREST schema refresh succeeded; the page now loads without the missing-RPC error. No further action is required for this screenshot issue.
+- **Final read-only security check:** All nine private `device_control` tables and `public.device_control_updates` have RLS enabled. The remaining push, maintenance and notification RPCs exist; service-role execution grants for the push and notice claim RPCs are present. No further database changes were made by this check.
