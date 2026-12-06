@@ -10,6 +10,25 @@ Parents open **Device Control** from the middle mobile tab or desktop sidebar. C
 4. Deploy `device-dispatch` and the updated `delete-account` **after both migrations** with `supabase functions deploy <function-name> --project-ref <staging-ref>`. Keep JWT verification enabled for the dispatcher and verify the existing child-login function can complete a username/password sign-in. Runtime access to the service role stays in the Edge environment.
 5. Keep the existing Render build, start command and health probe. Use the staging project's `NEXT_PUBLIC_SUPABASE_URL` and `NEXT_PUBLIC_SUPABASE_ANON_KEY`. The existing server routes retain their own environment requirements. Run `npm ci`, `npm run build`, then `npm start`. Sign in and test `/device-control`. The dashboard calls the RPCs through the signed-in Supabase client.
 
+## Build the Android companion
+
+Use JDK 17, Android SDK 36 and Gradle 8.13. Create an ignored android-child/config.properties file with the staging Supabase URL and publishable client key.
+
+~~~properties
+JRUJU_SUPABASE_URL=https://your-project.supabase.co
+JRUJU_SUPABASE_PUBLIC_KEY=your-anon-or-publishable-key
+~~~
+
+The values are compiled into the client as public configuration. Service-role keys, Firebase service-account JSON and recovery secrets stay out of this file. Build the debug APK and disposable-device test artifacts with:
+
+~~~powershell
+gradle -p android-child testDebugUnitTest assembleDebug assembleDebugAndroidTest :fixture:assembleDebug
+~~~
+
+The debug APK is under android-child/app/build/outputs/apk/debug/. For a signed release, configure an Android keystore through Gradle's local signing configuration, use gradle -p android-child bundleRelease, and keep the keystore and passwords outside the repository. The app targets API 36 and requires supported Device Owner provisioning for operating-system app suspension. A normal child login does not create Device Owner authority.
+
+The isolated Android verification uses the disposable JrujuPolicyTests AVD and generated QA fixture. Run JRUJU_TEST_SERIAL=emulator-5588 node scripts/test-device-android.mjs after installing the app, fixture and instrumentation APKs. This test changes only the disposable emulator and an in-memory database.
+
 ## Configure delivery
 
 Enable the Firebase Cloud Messaging API in the Android app's Firebase project. Grant a dedicated server service account the FCM send permission. Store its JSON in the **Edge Function secret** `DEVICE_FCM_SERVICE_ACCOUNT_JSON`. Supply the public Android client configuration separately at `android-child/app/google-services.json`. The worker signs an OAuth assertion for the Firebase Messaging scope and sends a collapsible normal-priority data message through HTTP v1. Android subsequently authenticates to PostgREST to retrieve the snapshot. [Firebase HTTP v1](https://firebase.google.com/docs/cloud-messaging/send/v1-api)
