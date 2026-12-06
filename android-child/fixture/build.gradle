@@ -1,0 +1,7 @@
+plugins { id 'com.android.application' }
+android {
+    namespace 'com.jrujutv.fixture'
+    compileSdk 36
+    defaultConfig { applicationId 'com.jrujutv.fixture'; minSdk 28; targetSdk 36 }
+}
+androidComponents.beforeVariants(androidComponents.selector().withBuildType('release')) { it.enable = false }

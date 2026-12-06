@@ -75,6 +75,9 @@ self.addEventListener('fetch', (event) => {
   const { request } = event;
   const url = new URL(request.url);
 
+  // Parent-only HTML and RSC responses can contain family information.
+  if (url.origin === self.location.origin && /^\/device-control(?:\/|$)/.test(url.pathname)) return;
+
   // Only intercept same-origin and Google Fonts requests
   const isSameOrigin = url.origin === self.location.origin;
   const isGoogleFonts =

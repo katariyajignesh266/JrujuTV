@@ -4,7 +4,7 @@ import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { useUIStore } from '@/store/uiStore';
 import { useAuthStore } from '@/store/authStore';
-import { MOBILE_BOTTOM_NAV } from '@/constants/nav';
+import { MOBILE_BOTTOM_NAV, navigationForRole } from '@/constants/nav';
 import { enterShorts } from '@/features/shorts/store/shortsStore';
 import { cn } from '@/lib/cn';
 
@@ -32,7 +32,7 @@ export function BottomNavBar() {
         role="list"
         className={cn('grid w-full grid-cols-5 items-stretch', isShorts ? 'h-[var(--bottom-nav-h)]' : 'h-[58px]')}
       >
-        {MOBILE_BOTTOM_NAV.map((item) => {
+        {navigationForRole(MOBILE_BOTTOM_NAV, role).map((item) => {
           const isProfile = item.id === 'profile';
           const isActive = isProfile
             ? pathname.startsWith('/profile') || pathname.startsWith('/auth') || pathname.startsWith('/settings')

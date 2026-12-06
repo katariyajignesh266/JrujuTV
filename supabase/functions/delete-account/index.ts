@@ -48,15 +48,24 @@ serve(async (req) => {
       })
     }
 
-    // If user is a parent, clean up all child auth accounts first
-    const { data: children } = await adminClient
+    // Check the whole family before deleting the first child's account. The database
+    // also guards each device association if enrollment races with this request.
+    const { data: managed, error: preflightError } = await adminClient.rpc('dc_has_managed_devices', { p_user: user.id })
+    if (preflightError || managed !== false) {
+      return Response.json({ error: preflightError ? 'Could not check device enrollment. Try again.'
+        : 'Unlink your managed devices in Device Control and confirm recovery before deleting this account.' },
+        { status: preflightError ? 503 : 409, headers: corsHeaders })
+    }
+    const { data: children, error: childrenError } = await adminClient
       .from('children')
       .select('id')
       .eq('parent_id', user.id)
 
+    if (childrenError) throw new Error('Could not check linked children.')
     if (children && children.length > 0) {
       for (const child of children) {
-        await adminClient.auth.admin.deleteUser(child.id)
+        const { error } = await adminClient.auth.admin.deleteUser(child.id)
+        if (error) throw new Error('Could not remove a linked child. Check the family device status and retry.')
       }
     }
 

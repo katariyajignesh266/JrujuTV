@@ -3,6 +3,7 @@ import {
   House,
   Zap,
   PlayCircle,
+  ShieldCheck,
   Tv2,
   CircleUser,
   Heart,
@@ -19,6 +20,15 @@ export type NavItem = {
   href: string;
   roles: ('guest' | 'parent' | 'child')[];
 };
+
+const deviceControl: NavItem = {
+  id: 'device-control', label: 'Device Control', icon: ShieldCheck,
+  href: '/device-control', roles: ['parent'],
+};
+
+export function navigationForRole(items: NavItem[], role: NavItem['roles'][number]) {
+  return role === 'parent' ? items.map(item => item.id === 'videos' ? deviceControl : item) : items;
+}
 
 export const MAIN_NAV: NavItem[] = [
   { id: 'home',     label: 'Home',              icon: House,       href: '/',         roles: ['guest', 'parent', 'child'] },

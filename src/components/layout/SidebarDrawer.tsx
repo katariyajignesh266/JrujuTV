@@ -5,7 +5,7 @@ import { usePathname } from 'next/navigation';
 import { useUIStore } from '@/store/uiStore';
 import { useAuthStore } from '@/store/authStore';
 import { usePWAStore } from '@/store/pwaStore';
-import { MAIN_NAV, SIDEBAR_BOTTOM_NAV } from '@/constants/nav';
+import { MAIN_NAV, SIDEBAR_BOTTOM_NAV, navigationForRole } from '@/constants/nav';
 import { enterShorts } from '@/features/shorts/store/shortsStore';
 import { cn } from '@/lib/cn';
 import { useRef, useEffect } from 'react';
@@ -64,7 +64,7 @@ export function SidebarDrawer() {
               sidebarOpen ? 'px-3' : 'px-0 flex flex-col items-center'
             )}
           >
-            {MAIN_NAV.map((item) => {
+            {navigationForRole(MAIN_NAV, role).map((item) => {
               const isActive = item.href === '/'
                 ? pathname === '/'
                 : pathname.startsWith(item.href);
