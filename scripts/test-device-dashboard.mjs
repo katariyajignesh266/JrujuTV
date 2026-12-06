@@ -122,6 +122,9 @@ try {
   const origin = await serve(http);
   browser = await puppeteer.launch({ executablePath:chrome, headless:true });
   const page = await browser.newPage();
+  await page.evaluateOnNewDocument(() => {
+    Object.defineProperty(navigator, 'clipboard', { configurable:true, value:{ writeText:async () => {} } });
+  });
   page.setDefaultTimeout(35000);
   page.setDefaultNavigationTimeout(100000);
   await page.setRequestInterception(true);
@@ -147,9 +150,21 @@ try {
   await go();
   assert.equal(new URL(page.url()).pathname,'/auth/login');
   await session(childSession); await go();
-  assert.equal(new URL(page.url()).pathname,'/profile');
-  assert.match(await page.$eval('nav[aria-label="Mobile navigation"] li:nth-child(3) a',a=>a.href), /\/videos$/);
-  console.log('PASS guest and child route guards; child Videos navigation');
+  assert.equal(new URL(page.url()).pathname,'/device-control');
+  await has('Link this phone, Alex'); await has('Parent’s one-time pairing code');
+  const childNavLink = 'nav[aria-label="Mobile navigation"] li:nth-child(3) a';
+  await page.waitForFunction(selector => document.querySelector(selector)?.getAttribute('href')?.endsWith('/device-control'),{},childNavLink);
+  assert.match(await page.$eval(childNavLink,a=>a.href), /\/device-control$/);
+  assert.equal(await page.$eval(childNavLink,a=>a.getAttribute('aria-label')),'Device Control');
+  assert.equal(await page.$eval(childNavLink,a=>a.getAttribute('aria-current')),'page');
+  await page.locator('#parent-pairing-code').fill(pairCode);
+  const copyCode = '[aria-labelledby="child-device-title"] button:first-of-type';
+  assert.equal(await page.$eval(copyCode,el=>el.disabled),true);
+  await page.click('input[type="checkbox"]');
+  assert.equal(await page.$eval(copyCode,el=>el.disabled),false);
+  await page.click(copyCode); await has('Code copied. Open JrujuTV Kids');
+  assert.equal(requests.length,0,'the child website must stage the code without redeeming it');
+  console.log('PASS guest guard; child Device Control tab, route, consent and local code handoff');
   await session(emptySession); await go(); await has('Add a child to get started');
   await session(parentSession); await go(); await has('Alex phone app');
   const nav = 'nav[aria-label="Mobile navigation"]';
@@ -205,7 +220,7 @@ try {
   await click('Website restrictions');
   await page.type('input[placeholder="example.com"]','example.com');
   await click('Add domain'); await click('Save website rules'); await click('Confirm');
-  await has('Remove example.com');
+  await has('Request saved. Check command history'); await has('Remove example.com');
   assert.deepEqual(inventory[0].policy.web.domains,['example.com']);
   await click('Screen time'); await click('Set limit'); await click('Save screen time'); await click('Confirm');
   await has('remaining at last sync');

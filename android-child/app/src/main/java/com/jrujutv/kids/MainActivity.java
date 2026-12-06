@@ -1,6 +1,8 @@
 package com.jrujutv.kids;
 
 import android.app.*;
+import android.content.ClipData;
+import android.content.ClipboardManager;
 import android.content.Intent;
 import android.graphics.Color;
 import android.os.*;
@@ -102,15 +104,28 @@ public final class MainActivity extends Activity {
         text("A parent must be present. Linking shares this device’s model and visible apps with the selected parent. Optional usage access shares daily app duration. A fully managed device can apply app suspensions, schedules and Chrome URL rules. Manage permissions and recovery here.", 16);
         EditText username = field("Child username", false), pin = field("Child PIN or password", true);
         EditText code = field("One-time parent pairing code", true), name = field("Device name", false);
+        button("Paste copied code", () -> {
+            ClipboardManager clipboard = (ClipboardManager) getSystemService(CLIPBOARD_SERVICE);
+            ClipData clip = clipboard == null ? null : clipboard.getPrimaryClip();
+            if (clip == null || clip.getItemCount() == 0) {
+                feedback("No copied code found. Enter the one-time code from your parent."); return;
+            }
+            String candidate = clip.getItemAt(0).coerceToText(this).toString().trim().toUpperCase(Locale.ROOT);
+            if (!candidate.matches("[A-F0-9]{12}")) {
+                feedback("The copied text is not a valid 12-character parent code."); return;
+            }
+            code.setText(candidate);
+            feedback("Pairing code pasted. Sign in as the child and confirm the link.");
+        });
         name.setText(Build.MODEL);
         text("Your parent keeps the separate offline recovery code shown on their dashboard.", 14);
-        CheckBox consent = new CheckBox(this); consent.setText("I am the guardian and authorize this device link and the data shown above."); page.addView(consent);
+        CheckBox consent = new CheckBox(this); consent.setText("I understand what this link shares and agree to connect this device as my parent requested."); page.addView(consent);
         button("Link device", () -> {
             String child = username.getText().toString().trim(), password = pin.getText().toString();
             String pairing = code.getText().toString().trim(), deviceName = name.getText().toString().trim();
             if (!consent.isChecked() || child.isEmpty() || password.isEmpty() ||
                 pairing.isEmpty() || deviceName.isEmpty() || deviceName.length() > 80) {
-                feedback("Complete each field and grant guardian consent."); return;
+                feedback("Complete each field and confirm that you understand the link."); return;
             }
             if (!Notice.show(this)) { notificationSettings(); return; }
             run((vault, api) -> {

@@ -23,11 +23,13 @@ export type NavItem = {
 
 const deviceControl: NavItem = {
   id: 'device-control', label: 'Device Control', icon: ShieldCheck,
-  href: '/device-control', roles: ['parent'],
+  href: '/device-control', roles: ['parent', 'child'],
 };
 
 export function navigationForRole(items: NavItem[], role: NavItem['roles'][number]) {
-  return role === 'parent' ? items.map(item => item.id === 'videos' ? deviceControl : item) : items;
+  return role === 'parent' || role === 'child'
+    ? items.map(item => item.id === 'videos' ? deviceControl : item)
+    : items;
 }
 
 export const MAIN_NAV: NavItem[] = [

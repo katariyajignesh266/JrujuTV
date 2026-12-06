@@ -15,6 +15,12 @@
         <meta-data android:name="firebase_analytics_collection_enabled" android:value="false"/>
         <activity android:name=".MainActivity" android:exported="true">
             <intent-filter><action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.LAUNCHER"/></intent-filter>
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW"/>
+                <category android:name="android.intent.category.DEFAULT"/>
+                <category android:name="android.intent.category.BROWSABLE"/>
+                <data android:scheme="jrujutvkids" android:host="pair"/>
+            </intent-filter>
         </activity>
         <activity android:name=".WatchActivity" android:process=":watch" android:exported="false"/>
         <activity android:name=".ProvisionActivity" android:permission="android.permission.BIND_DEVICE_ADMIN" android:exported="true">

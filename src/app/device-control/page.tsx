@@ -2,6 +2,7 @@ import { redirect } from 'next/navigation';
 import { createClient } from '@/lib/supabase/server';
 import { PageShell } from '@/components/layout/PageShell';
 import { DeviceControl, PageUnavailable } from './DeviceControl';
+import { ChildDeviceControl } from './ChildDeviceControl';
 import styles from './DeviceControl.module.css';
 
 export const dynamic = 'force-dynamic';
@@ -11,7 +12,23 @@ export default async function DeviceControlPage() {
   const client = await createClient();
   const { data: { user } } = await client.auth.getUser();
   if (!user) redirect('/auth/login');
-  if (user.app_metadata.role === 'child') redirect('/profile');
+  if (user.app_metadata.role === 'child') {
+    const { data: child, error } = await client
+      .from('children')
+      .select('display_name')
+      .eq('id', user.id)
+      .maybeSingle();
+
+    if (error || !child) {
+      return <PageShell className={styles.shell}><PageUnavailable /></PageShell>;
+    }
+
+    return (
+      <PageShell className={styles.shell}>
+        <ChildDeviceControl childName={child.display_name} />
+      </PageShell>
+    );
+  }
 
   const [profile, membership, children] = await Promise.all([
     client.from('profiles').select('id').eq('id', user.id).maybeSingle(),
