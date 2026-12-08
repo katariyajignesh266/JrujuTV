@@ -1,5 +1,6 @@
 'use client';
 
+import Link from 'next/link';
 import { PageShell } from '@/components/layout/PageShell';
 import { Download, Smartphone, Tablet, Monitor, CheckCircle2, Share, Plus, Info } from 'lucide-react';
 import { Logo } from '@/components/shared/Logo';
@@ -196,24 +197,23 @@ export default function DownloadAppPage() {
 
         {/* Device platforms */}
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 pt-4">
-          {/* Mobile — placeholder */}
+          {/* Native Android companion */}
           <div className="p-6 rounded-2xl bg-surface-secondary border border-border flex flex-col items-center gap-3">
             <div className="h-12 w-12 rounded-xl bg-brand-primary/10 text-brand-primary flex items-center justify-center">
               <Smartphone size={24} />
             </div>
-            <h2 className="font-semibold text-fluid-sm text-content-primary">Mobile App</h2>
-            <p className="text-[12px] text-content-secondary">iOS &amp; Android phones with background audio &amp; safe lock</p>
-            <button
-              type="button"
-              disabled
-              title="Native mobile app coming soon"
+            <h2 className="font-semibold text-fluid-sm text-content-primary">JrujuTV Kids</h2>
+            <p className="text-[12px] text-content-secondary">Android companion for a child&apos;s phone with parent-linked device controls</p>
+            <Link
+              href="/download"
               className={cn(
-                'mt-2 px-4 py-2 rounded-xl text-[12px] font-semibold text-content-disabled',
-                'bg-surface-secondary border border-border cursor-not-allowed'
+                'mt-2 inline-flex items-center gap-2 px-4 py-2 rounded-xl text-[12px] font-semibold text-white',
+                'bg-brand-primary hover:opacity-90 active:scale-95 transition-all focus-visible:ring-2 focus-visible:ring-brand-primary'
               )}
             >
-              Coming Soon
-            </button>
+              <Download size={14} />
+              Android download
+            </Link>
           </div>
 
           {/* Tablet — placeholder */}

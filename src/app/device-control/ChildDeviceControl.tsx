@@ -2,6 +2,7 @@
 
 import { useState } from 'react';
 import { Check, Copy, Info, ShieldCheck, Smartphone } from 'lucide-react';
+import { KidsAppDownload } from '@/components/download/KidsAppDownload';
 import styles from './DeviceControl.module.css';
 
 export function ChildDeviceControl({ childName }: { childName: string }) {
@@ -50,10 +51,12 @@ export function ChildDeviceControl({ childName }: { childName: string }) {
       <header className={styles.hero}>
         <div className={styles.heroIcon}><ShieldCheck size={30} strokeWidth={1.7} /></div>
         <h1>Device Control</h1>
-        <span className={styles.pill}>Child device setup</span>
+        <span className={styles.pill}>Child companion setup</span>
       </header>
 
-      <section className={styles.panel} aria-labelledby="child-device-title">
+      <KidsAppDownload setupHref="#pairing-code" embedded />
+
+      <section className={styles.panel} id="pairing-code" aria-labelledby="child-device-title">
         <div className={styles.deviceTitle}>
           <div className={styles.largeIcon}><Smartphone size={24} /></div>
           <div>

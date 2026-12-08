@@ -51,7 +51,8 @@ export const MOBILE_BOTTOM_NAV: NavItem[] = [
 export const SIDEBAR_BOTTOM_NAV: NavItem[] = [
   { id: 'settings', label: 'Settings',     icon: Settings, href: '/settings',     roles: ['parent', 'child'] },
   { id: 'logout',   label: 'Logout',       icon: LogOut,   href: '#logout',       roles: ['parent', 'child'] },
-  { id: 'download', label: 'Download App', icon: Download, href: '/download-app', roles: ['guest', 'parent', 'child'] },
+  { id: 'download', label: 'Install Website', icon: Download, href: '/download-app', roles: ['guest', 'parent', 'child'] },
+  { id: 'kids-download', label: 'JrujuTV Kids APK', icon: ShieldCheck, href: '/download', roles: ['child'] },
 ];
 
 export const ROUTES = {
@@ -64,6 +65,6 @@ export const ROUTES = {
   authLogin: '/auth/login',
   authSignup: '/auth/signup',
   settings: '/settings',
-  download: '/download-app',
+  download: '/download',
 } as const;
 

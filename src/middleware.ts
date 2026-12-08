@@ -14,7 +14,8 @@ export const config = {
      * - favicon.ico (favicon file)
      * - public assets (icons, manifest, sw.js)
      * - health & ping endpoints (keep-alive — must bypass auth)
+     * - the public Kids APK redirect (no session refresh required)
      */
-    '/((?!_next/static|_next/image|favicon.ico|icons/|manifest.webmanifest|sw.js|(?:api/)?health|(?:api/)?ping|.*\\.(?:svg|png|jpg|jpeg|gif|webp)$).*)',
+    '/((?!_next/static|_next/image|favicon.ico|icons/|manifest.webmanifest|sw.js|(?:api/)?health|(?:api/)?ping|api/download/kids|.*\\.(?:svg|png|jpg|jpeg|gif|webp)$).*)',
   ],
 };

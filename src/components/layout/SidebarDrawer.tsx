@@ -127,7 +127,7 @@ export function SidebarDrawer() {
             sidebarOpen ? 'px-3' : 'px-0 flex flex-col items-center'
           )}
         >
-          {SIDEBAR_BOTTOM_NAV.map((item) => {
+          {SIDEBAR_BOTTOM_NAV.filter((item) => item.roles.includes(role)).map((item) => {
             const isLogout = item.id === 'logout';
             const shouldShow = isLogout ? role !== 'guest' : true;
             if (!shouldShow) return null;
