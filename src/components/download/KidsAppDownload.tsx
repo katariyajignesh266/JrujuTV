@@ -1,5 +1,6 @@
 'use client';
 
+import Link from 'next/link';
 import {
   ArrowDownToLine,
   ArrowRight,
@@ -55,10 +56,10 @@ export function KidsAppDownload({
     <div className={`${styles.page} ${embedded ? styles.embedded : ''}`}>
       <article className={styles.card} aria-labelledby="kids-app-title">
         <header className={styles.brandbar}>
-          <a href="/" className={styles.brand} aria-label="JrujuTV home">
+          <Link href="/" className={styles.brand} aria-label="JrujuTV home">
             <span className={styles.brandMark}><Play size={21} fill="currentColor" strokeWidth={2.5} /></span>
             <span>JrujuTV</span>
-          </a>
+          </Link>
           <span className={styles.releaseTag}><CheckCircle2 size={14} /> Official Android release</span>
         </header>
 
