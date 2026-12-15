@@ -1,6 +1,9 @@
 'use client';
 
+import Link from 'next/link';
 import { PageShell } from '@/components/layout/PageShell';
+import { ROUTES } from '@/constants/nav';
+import { kidsRelease } from '@/constants/kidsRelease';
 import { Download, Smartphone, Tablet, Monitor, CheckCircle2, Share, Plus, Info } from 'lucide-react';
 import { Logo } from '@/components/shared/Logo';
 import { cn } from '@/lib/cn';
@@ -196,24 +199,19 @@ export default function DownloadAppPage() {
 
         {/* Device platforms */}
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 pt-4">
-          {/* Mobile — placeholder */}
+          {/* Android companion for a child's device */}
           <div className="p-6 rounded-2xl bg-surface-secondary border border-border flex flex-col items-center gap-3">
             <div className="h-12 w-12 rounded-xl bg-brand-primary/10 text-brand-primary flex items-center justify-center">
               <Smartphone size={24} />
             </div>
-            <h2 className="font-semibold text-fluid-sm text-content-primary">Mobile App</h2>
-            <p className="text-[12px] text-content-secondary">iOS &amp; Android phones with background audio &amp; safe lock</p>
-            <button
-              type="button"
-              disabled
-              title="Native mobile app coming soon"
-              className={cn(
-                'mt-2 px-4 py-2 rounded-xl text-[12px] font-semibold text-content-disabled',
-                'bg-surface-secondary border border-border cursor-not-allowed'
-              )}
+            <h2 className="font-semibold text-fluid-sm text-content-primary">JrujuTV Kids</h2>
+            <p className="text-[12px] text-content-secondary">Device Control for your child’s phone or tablet · {kidsRelease.android}</p>
+            <Link
+              href={ROUTES.kidsDownload}
+              className="mt-2 rounded-xl bg-violet-700 px-4 py-3 text-xs font-semibold text-white hover:bg-violet-800"
             >
-              Coming Soon
-            </button>
+              Download for Android
+            </Link>
           </div>
 
           {/* Tablet — placeholder */}

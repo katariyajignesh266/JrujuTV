@@ -1,5 +1,7 @@
 .gradle/
 **/build/
+**/release/
+*.apk
 local.properties
 config.properties
 **/google-services.json

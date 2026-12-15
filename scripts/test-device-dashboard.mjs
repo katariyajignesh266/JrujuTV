@@ -144,15 +144,58 @@ try {
   const switchChild = async index => {
     await page.select('main header select',children[index].id);
   };
+  const nav = 'nav[aria-label="Mobile navigation"]';
+  const center = nav + ' li:nth-child(3) a';
+  const apk = 'https://github.com/katariyajignesh266/JrujuTV/releases/download/v1.0.0/JrujuTV-Kids.apk';
+  for (const method of ['GET', 'HEAD']) {
+    const response = await fetch(origin + '/api/download/kids?url=https://example.test/', { method, redirect:'manual' });
+    assert.equal(response.status, 302);
+    assert.equal(response.headers.get('location'), apk);
+    assert.equal(response.headers.get('cache-control'), 'no-store');
+    assert.equal(await response.text(), '');
+  }
   await go();
   assert.equal(new URL(page.url()).pathname,'/auth/login');
+  await page.goto(origin + '/download');
+  await has('JrujuTV Kids');
+  assert.match(await page.$eval(center,a=>a.href), /\/videos$/);
+  assert.equal(await page.$eval('main a[download]',a=>a.getAttribute('href')), '/api/download/kids');
+  await click('Show QR code');
+  await page.waitForSelector('dialog[open] svg[role="img"]');
+  assert.ok((await body()).includes(origin + '/download'));
+  await page.keyboard.press('Escape');
+  await click('Privacy Policy');
+  await has('What your family shares');
+  await click('Close dialog');
+  await click('ગુજરાતી');
+  await has('પેરિંગ કોડ મેળવો');
+  await page.click('main details summary');
+  await has('ડાઉનલોડનો સ્રોત');
+  await click('English');
+  console.log('PASS public APK redirect, guest navigation, QR link, privacy and bilingual guide');
   await session(childSession); await go();
-  assert.equal(new URL(page.url()).pathname,'/profile');
-  assert.match(await page.$eval('nav[aria-label="Mobile navigation"] li:nth-child(3) a',a=>a.href), /\/videos$/);
-  console.log('PASS guest and child route guards; child Videos navigation');
+  assert.equal(new URL(page.url()).pathname,'/download');
+  await page.waitForSelector(center+'[aria-current="page"][href="/download"]');
+  assert.deepEqual(await page.$$eval(nav+' li a',links=>links.map(a=>a.getAttribute('aria-label'))), ['Home','Shorts','Device Control','Channels','You']);
+  await page.goto(origin + '/download-app');
+  await page.waitForSelector(center+'[href="/download"]');
+  assert.equal(await page.$eval(center,a=>a.hasAttribute('aria-current')),false);
+  await page.click(center);
+  await has('Installation guide');
+  for (const width of [320,390,768,1366]) {
+    await page.setViewport({width,height:850});
+    const visibleNav = width < 768 ? nav : 'nav[aria-label="Primary navigation"]';
+    await page.waitForSelector(visibleNav+' a[href="/download"][aria-current="page"]',{visible:true});
+    assert.equal(await page.evaluate(() => ['main','main section','main a[download]'].every(selector=>{
+      const el = document.querySelector(selector);
+      return el.scrollWidth <= el.clientWidth;
+    })), true, 'Download page overflow at ' + width);
+  }
+  assert.equal(requests.length,0,'Child download must not call parent RPCs');
+  await page.setViewport({width:375,height:812,isMobile:true,deviceScaleFactor:1});
+  console.log('PASS child Device Control navigation, deep link guard and responsive download page');
   await session(emptySession); await go(); await has('Add a child to get started');
   await session(parentSession); await go(); await has('Alex phone app');
-  const nav = 'nav[aria-label="Mobile navigation"]';
   assert.deepEqual(await page.$$eval(nav+' li a',links=>links.map(a=>a.getAttribute('aria-label'))), ['Home','Shorts','Device Control','Channels','You']);
   assert.equal(await page.$eval(nav+' li:nth-child(3) a',a=>a.getAttribute('aria-current')),'page');
   await page.$eval(nav+' li:nth-child(4) a',a=>a.click());

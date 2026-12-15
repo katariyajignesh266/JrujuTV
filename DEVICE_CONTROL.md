@@ -2,6 +2,14 @@
 
 Parents open **Device Control** from the middle mobile tab or desktop sidebar. Choose a child and a device before changing a policy. Android reports the actual state. The dashboard keeps that observation, its timestamp and the desired policy version separate. A command can remain pending while a device is offline.
 
+## Download JrujuTV Kids
+
+For a signed-in child, **Device Control** opens `/download`. The page is public so a family can scan its QR code on the child’s Android device before signing in. The code contains only the page URL. The parent can continue using the web dashboard. The separate `/download-app` page still offers browser installation.
+
+The **Download for Android** link uses `GET /api/download/kids`. It returns a non-cacheable 302 to the pinned GitHub release. GitHub serves the APK directly. No GitHub token, APK copy on Render or child credentials are needed. Android asks the family to confirm installation. Linking still requires the guardian and the child’s credentials in the companion.
+
+For each release, verify the signed APK, minimum Android version, size and GitHub asset name before updating `src/constants/kidsRelease.ts` and the expected release URL in `scripts/test-device-dashboard.mjs`. The current release tag is `v1.0.0` and the Android manifest reports `1.0` (version code 1). Run `node scripts/test-device-dashboard.mjs` to check role navigation, the redirect and pairing UI against the local fixture.
+
 ## Install on a staging project
 
 1. Use an existing JrujuTV staging database with the parent/child auth schema, the corrected access-token hook and migration 013 for browser push subscriptions. Use a signed-in parent account and children created by JrujuTV. Confirm child JWTs carry the trusted child role and parent ID under `app_metadata`.

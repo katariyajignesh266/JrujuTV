@@ -4,7 +4,7 @@ import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { useUIStore } from '@/store/uiStore';
 import { useAuthStore } from '@/store/authStore';
-import { MOBILE_BOTTOM_NAV, navigationForRole } from '@/constants/nav';
+import { MOBILE_BOTTOM_NAV, isNavActive, navigationForRole } from '@/constants/nav';
 import { enterShorts } from '@/features/shorts/store/shortsStore';
 import { cn } from '@/lib/cn';
 
@@ -30,15 +30,17 @@ export function BottomNavBar() {
 
       <ul
         role="list"
-        className={cn('grid w-full grid-cols-5 items-stretch', isShorts ? 'h-[var(--bottom-nav-h)]' : 'h-[58px]')}
+        className={cn(
+          'grid w-full items-stretch',
+          role === 'guest' ? 'grid-cols-5' : 'grid-cols-[1fr_1fr_minmax(88px,1.25fr)_1fr_1fr]',
+          isShorts ? 'h-[var(--bottom-nav-h)]' : 'h-[58px]'
+        )}
       >
         {navigationForRole(MOBILE_BOTTOM_NAV, role).map((item) => {
           const isProfile = item.id === 'profile';
           const isActive = isProfile
             ? pathname.startsWith('/profile') || pathname.startsWith('/auth') || pathname.startsWith('/settings')
-            : item.href === '/'
-            ? pathname === '/'
-            : pathname.startsWith(item.href);
+            : isNavActive(pathname, item.href);
 
           const handleClick = (e: React.MouseEvent) => {
             if (isProfile && role === 'guest') {
@@ -108,7 +110,7 @@ export function BottomNavBar() {
                 <span
                   className={cn(
                     'leading-none truncate max-w-full text-center mt-0.5',
-                    isShorts ? 'text-xs' : 'text-[10px] tracking-tight',
+                    isShorts && item.id !== 'device-control' ? 'text-xs' : 'text-[10px] tracking-tight',
                     isActive ? 'font-bold' : 'font-medium'
                   )}
                 >

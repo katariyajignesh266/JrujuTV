@@ -7,6 +7,7 @@ import { ArrowRight, Check, Clock3, Copy, History, ListFilter, LockKeyhole, Moon
   Plus, RefreshCw, Settings2, ShieldCheck, Smartphone, Sun, Timer, X } from 'lucide-react';
 import { FamilyAvatar } from '@/components/shared/FamilyAvatar';
 import { FamilyDialog } from '@/components/shared/FamilyDialog';
+import { ROUTES } from '@/constants/nav';
 import { createClient } from '@/lib/supabase/client';
 import { useAuthStore } from '@/store/authStore';
 import { deviceRequest, when, type Child, type Dashboard, type Device, type Policy } from './device-data';
@@ -82,7 +83,9 @@ export function DeviceControl({ parentId, childrenList }: { parentId: string; ch
     };
   }, []);
   useEffect(() => {
-    if (initialized && !authorized) router.replace(role === 'guest' ? '/auth/login' : '/profile');
+    if (initialized && !authorized) {
+      router.replace(role === 'guest' ? ROUTES.authLogin : role === 'child' ? ROUTES.kidsDownload : ROUTES.profile);
+    }
   }, [initialized, authorized, role, router]);
   if (!initialized || !authorized) return <Skeleton />;
   return <div className={styles.dashboard}>

@@ -26,8 +26,18 @@ const deviceControl: NavItem = {
   href: '/device-control', roles: ['parent'],
 };
 
+const kidsDeviceControl: NavItem = {
+  ...deviceControl, href: '/download', roles: ['child'],
+};
+
 export function navigationForRole(items: NavItem[], role: NavItem['roles'][number]) {
-  return role === 'parent' ? items.map(item => item.id === 'videos' ? deviceControl : item) : items;
+  if (role === 'guest') return items;
+  const control = role === 'child' ? kidsDeviceControl : deviceControl;
+  return items.map(item => item.id === 'videos' ? control : item);
+}
+
+export function isNavActive(pathname: string, href: string) {
+  return pathname === href || (href !== '/' && pathname.startsWith(href + '/'));
 }
 
 export const MAIN_NAV: NavItem[] = [
@@ -63,5 +73,6 @@ export const ROUTES = {
   authSignup: '/auth/signup',
   settings: '/settings',
   download: '/download-app',
+  kidsDownload: kidsDeviceControl.href,
 } as const;
 

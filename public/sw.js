@@ -75,6 +75,9 @@ self.addEventListener('fetch', (event) => {
   const { request } = event;
   const url = new URL(request.url);
 
+  // Let the browser follow GitHub's APK redirect without caching it as HTML.
+  if (url.origin === self.location.origin && url.pathname === '/api/download/kids') return;
+
   // Parent-only HTML and RSC responses can contain family information.
   if (url.origin === self.location.origin && /^\/device-control(?:\/|$)/.test(url.pathname)) return;
 
