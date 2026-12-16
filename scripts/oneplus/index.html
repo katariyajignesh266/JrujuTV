@@ -1,0 +1,25 @@
+<!doctype html>
+<html lang="gu"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>JrujuTV Test • OnePlus 1.1.0</title><link rel="stylesheet" href="/test.css"><script defer src="/console.js"></script></head>
+<body><main><header>JrujuTV Test <span>OnePlus · 1.1.0</span></header>
+<h1>સ્થાનિક પરીક્ષણ</h1>
+<p>આ ટેસ્ટ ફક્ત તમારા કમ્પ્યુટર અને ફોન વચ્ચે ચાલે છે. સાચા ખાતાનો પાસવર્ડ અહીં દાખલ કરશો નહીં.</p>
+<section id="login"><label>કાળી વિન્ડોમાં દેખાતો Console PIN <input id="pin" type="password" inputmode="numeric" maxlength="10" autocomplete="off"></label><button id="enter">આગળ વધો</button></section>
+<p id="notice" role="status"></p>
+<div hidden id="dashboard">
+<section id="new"><h2>નવો ટેસ્ટ ફોન</h2>
+<p>આ કમ્પ્યુટર પર ફોનનું નામ, મોડલ, Android વર્ઝન, Chrome, YouTube, Instagram અને યોગ્ય ગેમની યાદી તથા સ્થિતિ સંગ્રહાય છે. સમય શેર કરવાની મંજૂરી આપો તો રોજનો વપરાશ પણ દેખાશે. ટેસ્ટ પછી ફોનમાં Enhanced બંધ કરો અને Unlink કરો.</p>
+<label><input type="checkbox" id="consent"> હું આ ફોન માટે અધિકૃત છું અને આ ટેસ્ટ માટે સંમત છું.</label>
+<button id="pair">ટેસ્ટ કોડ બનાવો</button>
+<div id="invite" hidden><h3>૧ · Recovery code ખાનગી જગ્યાએ સાચવો</h3><code id="recovery"></code>
+<p>ફોનમાં માત્ર <strong>JrujuTV Test</strong> ખોલો. તમારું નિયમિત JrujuTV Kids ખાતું આ ટેસ્ટ સાથે જોડશો નહીં.</p>
+<button id="reveal">સાચવ્યો છે, હવે પેરિંગ બતાવો</button>
+<div id="details" hidden><h3>૨ · ફોનમાં આ ટેસ્ટ વિગતો જ વાપરો</h3>
+<p>Child username <code>oneplus</code></p><p>Child PIN <code id="password"></code></p>
+<div id="qr"></div><p>One-time pairing code <code id="code"></code></p><p id="expiry"></p>
+<p>QR સ્કૅન કરો અથવા કોડ જાતે લખો. સંમતિ અને નોટિફિકેશન પછી Link device દબાવો.</p></div>
+<button class="plain" id="cancel">આમંત્રણ રદ કરો</button></div></section>
+<section><h2>ટેસ્ટ ફોન <button class="plain" id="refresh">Refresh</button></h2>
+<p>નિયમ બદલ્યા પછી ફોનમાં <b>Sync device</b> દબાવો. ત્યારબાદ પસંદ કરેલી ઍપ ખોલો. Enhancedની સ્ક્રીન અને Android suspension અલગ છે. આ ટેસ્ટમાં FCM પુશ નથી.</p>
+<div id="phones"></div></section>
+</div></main></body></html>
