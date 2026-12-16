@@ -52,6 +52,8 @@ const inventory = devices.map((d, i) => ({
 let rejectList = false, waitForSam = false;
 const requests = [];
 const pairCode = 'AB1234AB1234';
+const invitation = randomUUID();
+let pairStatus = 'waiting';
 const fixture = createServer(async (req, res) => {
   const url = new URL(req.url, 'http://localhost');
   const user = accounts.get(req.headers.authorization?.replace(/^Bearer /, ''));
@@ -67,6 +69,14 @@ const fixture = createServer(async (req, res) => {
   if (url.pathname === '/rest/v1/children') return send(children.filter(child =>
     (url.searchParams.get('parent_id') === 'eq.' + user?.id && child.parent_id === user.id) ||
     (url.searchParams.get('id') === 'eq.' + user?.id && child.id === user.id)));
+  if (url.pathname === '/rest/v1/rpc/dc_device') {
+    let body = '';
+    for await (const chunk of req) body += chunk;
+    assert.equal(user?.id, children[0].id);
+    assert.equal(JSON.parse(body).p_action, 'linked_devices');
+    return send({ devices: devices.filter(d => d.child_id === user.id).map(({ name, state, management_mode, last_seen }) =>
+      ({ name, state, management_mode, last_seen })) });
+  }
   if (url.pathname === '/rest/v1/rpc/dc_parent') {
     let body = '';
     for await (const chunk of req) body += chunk;
@@ -79,8 +89,18 @@ const fixture = createServer(async (req, res) => {
       if (rpc.p_child === children[1].id && waitForSam) await delay(800);
       return send({ devices: devices.filter(device => device.child_id === rpc.p_child) });
     }
-    if (rpc.p_action === 'pair') return send({ code:pairCode, expires_at:new Date(Date.now()+600000).toISOString(), recovery_code:'0123456789ABCDEF0123456789ABCDEF' });
-    if (rpc.p_action === 'cancel_pair') return send({ok:true});
+    if (rpc.p_action === 'pair') {
+      assert.deepEqual(rpc.p_body, {}, 'Ordinary pairing never requests administrator enrollment.');
+      return send({ session_id:invitation, code:pairCode, expires_at:new Date(Date.now()+600000).toISOString(), recovery_code:'0123456789ABCDEF0123456789ABCDEF' });
+    }
+    if (rpc.p_action === 'pair_status') {
+      assert.deepEqual(rpc.p_body, {session_id:invitation});
+      return send({status:pairStatus, device_id:pairStatus === 'linked' ? devices[0].id : null});
+    }
+    if (rpc.p_action === 'cancel_pair') {
+      assert.deepEqual(rpc.p_body, {session_id:invitation});
+      return send({ok:true});
+    }
     if (!d) return send({message:'Missing device'},403);
     if (rpc.p_action === 'dashboard') return send(d);
     if (rpc.p_action === 'policy') {
@@ -95,7 +115,25 @@ const fixture = createServer(async (req, res) => {
       d.device.version++;
       return send({ok:true});
     }
-    return send({message:'Unknown action'},400);
+    assert.equal(rpc.p_body.expected_version,d.device.version);
+    if (rpc.p_action === 'restrict_time') {
+      d.policy.temporary = { [rpc.p_body.package_name]: new Date(Date.now() + rpc.p_body.minutes * 60000).toISOString() };
+    } else if (rpc.p_action === 'cancel_restriction') {
+      delete d.policy.temporary[rpc.p_body.package_name];
+    } else if (rpc.p_action === 'revoke_time') {
+      delete d.policy.overrides[rpc.p_body.package_name];
+    } else if (rpc.p_action === 'rename') {
+      d.device.name = rpc.p_body.name;
+      return send({ok:true});
+    } else if (rpc.p_action === 'unlink') {
+      assert.deepEqual(rpc.p_body, {expected_version:d.device.version});
+      d.device.state = 'unlinking';
+    } else if (rpc.p_action === 'resolve') {
+      const request = d.requests.find(r => r.id === rpc.p_body.request_id);
+      request.status = rpc.p_body.decision;
+    } else return send({message:'Unknown action'},400);
+    d.device.version++;
+    return send({ok:true});
   }
   return send([]);
 });
@@ -139,14 +177,34 @@ try {
       throw new Error('Missing dashboard text "' + text + '". Rendered content: ' + (await body()).slice(0,2000), { cause:error });
     }
   };
-  const click = text => page.locator('::-p-aria(' + text + '[role="button"])').click();
+  const click = async text => {
+    const selector = '::-p-aria(' + text + '[role="button"])';
+    // A visible element may still sit under the fixed mobile navigation.
+    const element = await page.waitForSelector(selector, {visible:true});
+    await element.evaluate(el => el.scrollIntoView({block:'center', behavior:'instant'}));
+    await page.locator(selector).click();
+  };
   const body = () => page.$eval('#main-content',el => el.innerText);
   const switchChild = async index => {
+    await page.waitForSelector('main header select', { visible:true });
     await page.select('main header select',children[index].id);
   };
   const nav = 'nav[aria-label="Mobile navigation"]';
   const center = nav + ' li:nth-child(3) a';
   const apk = 'https://github.com/katariyajignesh266/JrujuTV/releases/download/v1.0.0/JrujuTV-Kids.apk';
+  const metadata = await (await fetch(origin + '/api/kids/version')).json();
+  assert.equal(metadata.packageName,'com.jrujutv.kids');
+  assert.equal(metadata.apkUrl,apk);
+  assert.equal(metadata.versionCode,1);
+  assert.equal(metadata.stable,false);
+  assert.equal(metadata.managedReady,false);
+  assert.match(metadata.sha256,/^[a-f0-9]{64}$/);
+  const fallback = await fetch(origin + '/kids/open?url=https://example.test/', {redirect:'manual'});
+  assert.equal(fallback.status,302);
+  assert.equal(new URL(fallback.headers.get('location'),origin).href,origin + '/download#open');
+  const links = await (await fetch(origin + '/.well-known/assetlinks.json')).json();
+  assert.ok(links.some(({target}) => target.package_name === metadata.packageName &&
+    target.sha256_cert_fingerprints.some(sha=>sha.replaceAll(':','').toLowerCase() === metadata.certificateSha256)));
   for (const method of ['GET', 'HEAD']) {
     const response = await fetch(origin + '/api/download/kids?url=https://example.test/', { method, redirect:'manual' });
     assert.equal(response.status, 302);
@@ -160,6 +218,8 @@ try {
   await has('JrujuTV Kids');
   assert.match(await page.$eval(center,a=>a.href), /\/videos$/);
   assert.equal(await page.$eval('main a[download]',a=>a.getAttribute('href')), '/api/download/kids');
+  assert.ok(await page.$('main a[href="https://jrujutv.onrender.com/kids/open"]'));
+  await click('Check file'); await has(metadata.sha256); await click('Close dialog');
   await click('Show QR code');
   await page.waitForSelector('dialog[open] svg[role="img"]');
   assert.ok((await body()).includes(origin + '/download'));
@@ -182,6 +242,9 @@ try {
   assert.equal(await page.$eval(center,a=>a.hasAttribute('aria-current')),false);
   await page.click(center);
   await has('Installation guide');
+  await click('Check linked devices'); await has('Alex tablet');
+  assert.match(await body(),/Alex phone/);
+  assert.doesNotMatch(await body(),/Sam phone/);
   for (const width of [320,390,768,1366]) {
     await page.setViewport({width,height:850});
     const visibleNav = width < 768 ? nav : 'nav[aria-label="Primary navigation"]';
@@ -214,27 +277,44 @@ try {
   await page.select('section[aria-label="Manage apps"] label:nth-last-child(2) select','Blocked');
   await has('No apps match');
   await page.select('section[aria-label="Manage apps"] label:nth-last-child(2) select','All');
-  await click('Block'); await click('Confirm'); await has('Requested: blocked');
-  assert.match(await body(),/Device: allowed/);
+  await click('Block'); await click('Confirm'); await has('Requested · Android suspension');
+  assert.match(await body(),/Android reports no suspension/);
+  assert.doesNotMatch(await body(),/Android suspension confirmed/);
   assert.deepEqual(inventory.map(d=>d.policy.blocked.length),[1,0,0]);
   await page.select('main label:has(option[value="'+devices[1].id+'"]) select',devices[1].id);
-  await has('Alex tablet app'); assert.ok(!(await body()).includes('Requested: blocked'));
+  await has('Alex tablet app'); assert.ok(!(await body()).includes('Requested · Android suspension'));
   await switchChild(1); await has('Sam phone app'); await has('Offline / last known');
-  await page.type('input[aria-label="Search installed apps"]','chrome'); await click('Block'); await click('Confirm'); await has('Requested: blocked');
+  await page.type('input[aria-label="Search installed apps"]','chrome'); await click('Block'); await click('Confirm'); await has('Requested · Android suspension');
   assert.deepEqual(inventory.map(d=>d.policy.blocked),[['com.google.android.youtube'],[],['com.android.chrome']]);
   await switchChild(0); await has('Alex phone app');
   waitForSam = true; await switchChild(1); await page.waitForSelector('[aria-label="Loading device information"]');
   await switchChild(0); await has('Alex phone app'); await delay(950);
   assert.ok(!(await body()).includes('Sam phone'));
   console.log('PASS search/filter; desired versus confirmed state; two children and three devices; out-of-order responses; loading and offline status');
+  await page.setViewport({width:360,height:740,isMobile:true,hasTouch:true,deviceScaleFactor:1});
+  await has('Alex phone app');
   await switchChild(2); await has('first device');
   await click('Link device'); await page.waitForSelector('dialog[open]');
+  if (process.env.JRUJU_DASHBOARD_PREVIEWS) await page.screenshot({path:path.join(process.env.JRUJU_DASHBOARD_PREVIEWS,'setup.png')});
   assert.equal(await page.$eval('dialog button:disabled',el=>el.textContent),'Generate pairing code');
+  assert.equal(await page.$eval('dialog input[type=radio]:checked',el=>el.value),'enhanced');
+  await click('ગુજરાતી');
+  await page.waitForFunction(()=>document.querySelector('dialog')?.innerText.includes('વ્યક્તિગત ફોન'));
+  await click('English');
+  await page.tap('dialog input[value=managed]');
+  await page.waitForFunction(()=>document.querySelector('dialog')?.innerText.includes('Unavailable until a compatible signed release'));
+  assert.equal(await page.$eval('dialog button:disabled',el=>el.textContent),'Create enrollment QR');
+  assert.equal(await page.$('dialog svg[role="img"]'),null);
+  await page.tap('dialog input[value=standard]');
+  assert.ok(!requests.some(r=>r.p_action==='pair'));
   await page.click('dialog input[type="checkbox"]'); await click('Generate pairing code');
   await page.waitForFunction(()=>document.querySelector('dialog')?.innerText.includes('guardian recovery code privately'));
   assert.ok(!(await page.$eval('dialog',d=>d.innerText)).includes(pairCode));
   await page.click('dialog input[type="checkbox"]');
   await page.waitForFunction(code=>document.querySelector('dialog')?.innerText.includes(code),{},pairCode);
+  assert.equal(await page.$eval('dialog svg[role="img"] title',el=>el.textContent),'One-time account pairing');
+  assert.equal(await page.$eval('dialog',el=>el.scrollWidth <= el.clientWidth),true);
+  assert.ok(!page.url().includes(pairCode));
   await click('Revoke code'); await page.waitForSelector('dialog',{hidden:true});
   rejectList = true; await switchChild(0); await has('Fixture list error');
   rejectList = false; await click('Try again'); await has('Alex phone app');
@@ -247,7 +327,10 @@ try {
   assert.ok(requests.some(r=>r.p_action==='grant_time' && r.p_body.package_name==='com.google.android.youtube' && r.p_body.minutes===15));
   await click('Website restrictions');
   await page.type('input[placeholder="example.com"]','example.com');
-  await click('Add domain'); await click('Save website rules'); await click('Confirm');
+  await click('Add domain');
+  await has('Remove example.com');
+  await click('Save website rules');
+  await click('Confirm');
   await has('Remove example.com');
   assert.deepEqual(inventory[0].policy.web.domains,['example.com']);
   await click('Screen time'); await click('Set limit'); await click('Save screen time'); await click('Confirm');
@@ -265,6 +348,69 @@ try {
   assert.equal(await page.$eval('nav[aria-label="Device actions"]',el=>Boolean(el)),true);
   await page.setOfflineMode(false);
   console.log('PASS temporary override; domain policy; screen time; overnight schedule; capability-gated dedicated mode and confirmation; offline browser notice');
+  pairStatus = 'linked';
+  await click('Link device'); await page.click('dialog input[type="checkbox"]'); await click('Generate pairing code');
+  await page.waitForFunction(()=>document.querySelector('dialog')?.innerText.includes('Device linked'));
+  assert.equal(await page.$('dialog svg[role="img"]'),null);
+  await click('View device'); await has('Alex phone app');
+  console.log('PASS personal setup guide selection, Gujarati, mobile touch, QR isolation, managed release gate and enrollment tracking');
+  const enhanced = inventory[2];
+  Object.assign(enhanced.device, {management_mode:'enhanced',app_version:'1.1.0',push_registered:true,
+    last_seen:now, gate_observed_at:now,gate_version:enhanced.device.version,
+    capabilities:{gate:true,notifications:true,usage:true,overlay:true,background:true,schedules:true,filtered_browser:true,suspend:false,kiosk:true}});
+  enhanced.policy.blocked = [];
+  for (const app of enhanced.apps) app.gated = false;
+  await switchChild(1); await has('Enhanced Family Protection');
+  if (process.env.JRUJU_DASHBOARD_PREVIEWS) await page.screenshot({path:path.join(process.env.JRUJU_DASHBOARD_PREVIEWS,'enhanced.png'),fullPage:true});
+  await page.type('input[aria-label="Search installed apps"]','chrome');
+  await click('Restrict'); await click('Confirm'); await has('Requested · App restriction');
+  await has('Waiting for device confirmation');
+  assert.doesNotMatch(await body(),/Android suspension confirmed|Restriction encountered/);
+  await page.click('input[aria-label="Select Chrome"]');
+  await click('Restrict temporarily'); await click('Confirm'); await has('Temporary rule until');
+  assert.ok(requests.some(r=>r.p_action==='restrict_time' && r.p_body.package_name==='com.android.chrome' && r.p_body.minutes===15));
+  await click('Cancel rule'); await click('Confirm');
+  await page.waitForFunction(()=>!document.querySelector('main')?.innerText.includes('Temporary rule until'));
+  enhanced.device.gate_version = enhanced.device.version;
+  enhanced.apps[1].gated = true; enhanced.apps[1].encountered_at = now;
+  enhanced.requests = [{id:randomUUID(),package_name:'com.android.chrome',status:'pending',created_at:now}];
+  await switchChild(0); await has('Alex phone app'); await switchChild(1); await has('Restriction encountered');
+  assert.match(await body(),/Restriction enabled ·/); assert.doesNotMatch(await body(),/Android suspension confirmed/);
+  await click('Review access requests (1)'); await click('Allow 15m'); await click('Confirm');
+  await has('temporary ·');
+  assert.equal(enhanced.requests[0].status,'temporary');
+  await click('Website restrictions'); await has('JrujuTV Kids browser only');
+  await page.type('input[placeholder="example.com"]','bücher.de');
+  await click('Add domain'); await has('Remove xn--bcher-kva.de');
+  await page.type('input[placeholder="example.com"]','xn--bcher-kva.de');
+  await click('Add domain'); await has('already listed');
+  await click('Device settings'); await has('Restriction screen running');
+  await page.locator('input[maxlength="80"]').fill('Living room');
+  assert.equal(await page.$eval('input[maxlength="80"]', el=>el.value), 'Living room');
+  await click('Save nickname'); await click('Confirm');
+  await has('Device nickname saved');
+  assert.equal(enhanced.device.name,'Living room');
+  console.log('PASS Enhanced rules, stale reports, encountered vs Android suspension, temporary restrictions, requests, IDN filtering, nickname');
+  Object.assign(enhanced.device, {management_mode:'standard',gate_version:null,gate_observed_at:null});
+  Object.assign(enhanced.device.capabilities,{gate:false,overlay:false,kiosk:false});
+  enhanced.apps[1].gated = null;
+  await switchChild(0); await has('Alex phone app'); await switchChild(1); await has('App restrictions are off');
+  assert.equal(await page.$eval('input[aria-label="Select YouTube"]',el=>el.disabled),true);
+  await click('Allow'); await click('Confirm');
+  await page.waitForFunction(()=>!document.querySelector('main')?.innerText.includes('Requested · App restriction'));
+  assert.deepEqual(enhanced.policy.blocked,[]);
+  await click('Screen time'); await has('Reminders only');
+  await click('Set limit'); await click('Save screen time'); await click('Confirm'); await has('remaining at last sync');
+  await click('Study mode'); await has('Reminders only');
+  await click('Add schedule'); await page.click('fieldset:nth-of-type(2) input');
+  await click('Save schedule'); await click('Confirm'); await has('16:00 – 17:00');
+  await click('Pause'); await click('Confirm'); await has('Paused');
+  await click('Device settings'); await click('Unlink device'); await click('Cancel');
+  assert.ok(!requests.some(r=>r.p_action==='unlink'));
+  await click('Unlink device'); await click('Confirm'); await has('Waiting for the phone to confirm');
+  assert.equal(requests.filter(r=>r.p_action==='unlink').length,1);
+  assert.ok(!requests.some(r=>r.p_action==='erase'));
+  console.log('PASS Standard reminders, permission loss, rule removal, study pause, cancel and non-destructive unlink');
 } catch (error) {
   console.error(error);
   process.exitCode = 1;

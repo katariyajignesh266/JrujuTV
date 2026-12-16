@@ -13,8 +13,8 @@ export const config = {
      * - _next/image (image optimization files)
      * - favicon.ico (favicon file)
      * - public assets (icons, manifest, sw.js)
-     * - health, ping and the public APK redirect (no session needed)
+     * - health, ping, public Android release metadata and App Links
      */
-    '/((?!_next/static|_next/image|favicon.ico|icons/|manifest.webmanifest|sw.js|(?:api/)?health|(?:api/)?ping|api/download/kids/?$|.*\\.(?:svg|png|jpg|jpeg|gif|webp)$).*)',
+    '/((?!_next/static|_next/image|favicon.ico|icons/|manifest.webmanifest|sw.js|(?:api/)?health|(?:api/)?ping|api/download/kids/?$|api/kids/version/?$|kids/open/?$|\\.well-known/assetlinks\\.json$|.*\\.(?:svg|png|jpg|jpeg|gif|webp)$).*)',
   ],
 };

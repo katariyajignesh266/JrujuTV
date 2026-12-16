@@ -23,12 +23,14 @@ import java.util.*;
 
 final class DeviceInventory {
     static final String CHROME = "com.android.chrome";
-    private static final Set<String> ELIGIBLE_SYSTEM = new HashSet<>(Arrays.asList(CHROME, "com.google.android.youtube", "com.android.vending"));
+    private static final Set<String> ELIGIBLE_SYSTEM = new HashSet<>(Arrays.asList(CHROME, "com.google.android.youtube"));
     final Context context;
     final DevicePolicyManager dpm;
     final ComponentName admin;
     final boolean owner;
-    final boolean usage;
+    boolean usage;
+    final boolean overlay;
+    final boolean profile;
     final boolean web;
     final Map<String, ApplicationInfo> apps = new TreeMap<>();
     final Set<String> protectedApps = new HashSet<>();
@@ -40,16 +42,29 @@ final class DeviceInventory {
         admin = new ComponentName(context, GuardianAdmin.class);
         dpm = context.getSystemService(DevicePolicyManager.class);
         owner = dpm != null && dpm.isDeviceOwnerApp(context.getPackageName());
-        AppOpsManager ops = context.getSystemService(AppOpsManager.class);
-        usage = owner && ops.checkOpNoThrow(AppOpsManager.OPSTR_GET_USAGE_STATS, Process.myUid(), context.getPackageName()) == AppOpsManager.MODE_ALLOWED;
+        profile = dpm != null && dpm.isProfileOwnerApp(context.getPackageName());
+        overlay = Settings.canDrawOverlays(context);
+        usage = hasUsageAccess(context) && sharing(context, owner);
         for (ResolveInfo app : pm.queryIntentActivities(new Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER), 0))
             apps.put(app.activityInfo.packageName, app.activityInfo.applicationInfo);
         for (ResolveInfo home : pm.queryIntentActivities(new Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME), 0))
             protectedApps.add(home.activityInfo.packageName);
         protectedApps.add(context.getPackageName());
+        protectedApps.addAll(Arrays.asList("com.android.vending", "com.google.android.gms", "com.android.settings",
+            "com.android.systemui", "com.android.phone", "com.google.android.permissioncontroller",
+            "com.android.permissioncontroller", "com.android.emergency", "com.google.android.apps.safetyhub"));
+        for (Intent intent : Arrays.asList(new Intent(Intent.ACTION_DIAL, android.net.Uri.parse("tel:")),
+                new Intent(Intent.ACTION_SENDTO, android.net.Uri.parse("smsto:")), new Intent(Settings.ACTION_SETTINGS))) {
+            for (ResolveInfo handler : pm.queryIntentActivities(intent, 0)) protectedApps.add(handler.activityInfo.packageName);
+        }
+        for (ResolveInfo service : pm.queryIntentServices(new Intent(android.net.VpnService.SERVICE_INTERFACE), 0))
+            protectedApps.add(service.serviceInfo.packageName);
         protectedApps.add(Telephony.Sms.getDefaultSmsPackage(context));
         TelecomManager telecom = context.getSystemService(TelecomManager.class);
-        if (telecom != null) { protectedApps.add(telecom.getDefaultDialerPackage()); protectedApps.add(telecom.getSystemDialerPackage()); }
+        if (telecom != null) {
+            protectedApps.add(telecom.getDefaultDialerPackage());
+            if (android.os.Build.VERSION.SDK_INT >= 29) protectedApps.add(telecom.getSystemDialerPackage());
+        }
         InputMethodManager keyboards = context.getSystemService(InputMethodManager.class);
         for (InputMethodInfo keyboard : keyboards.getEnabledInputMethodList()) protectedApps.add(keyboard.getPackageName());
         if (dpm != null && dpm.getActiveAdmins() != null) {
@@ -69,9 +84,27 @@ final class DeviceInventory {
         web = owner && supportedChrome;
     }
 
+    static boolean hasUsageAccess(Context c) {
+        AppOpsManager ops = c.getSystemService(AppOpsManager.class);
+        return ops.checkOpNoThrow(AppOpsManager.OPSTR_GET_USAGE_STATS, Process.myUid(), c.getPackageName()) == AppOpsManager.MODE_ALLOWED;
+    }
+
+    static boolean sharing(Context c, boolean owner) {
+        // Existing managed installs already disclosed daily reporting when granting usage access.
+        return c.getSharedPreferences("family_choices", Context.MODE_PRIVATE).getBoolean("usage", owner);
+    }
+
+    static void share(Context c, boolean enabled) {
+        c.getSharedPreferences("family_choices", Context.MODE_PRIVATE).edit().putBoolean("usage", enabled).apply();
+        if (!enabled) FamilyGate.stop(c);
+        DeviceWorker.signal(c);
+    }
+
+    boolean gate() { return !owner && !profile && usage && overlay && FamilyGate.ready(context); }
+
     boolean blockable(String pkg) {
         ApplicationInfo info = apps.get(pkg);
-        return owner && info != null && !protectedApps.contains(pkg) &&
+        return info != null && !protectedApps.contains(pkg) &&
             ((info.flags & ApplicationInfo.FLAG_SYSTEM) == 0 || ELIGIBLE_SYSTEM.contains(pkg));
     }
 
@@ -88,12 +121,18 @@ final class DeviceInventory {
     }
 
     boolean suspended(String pkg) throws PackageManager.NameNotFoundException {
-        return pm.isPackageSuspended(pkg);
+        if (android.os.Build.VERSION.SDK_INT >= 29) return pm.isPackageSuspended(pkg);
+        return (pm.getApplicationInfo(pkg, 0).flags & ApplicationInfo.FLAG_SUSPENDED) != 0;
     }
 
     JSONObject capabilities() throws Exception {
-        return new JSONObject().put("suspend", owner).put("usage", owner && usage)
-            .put("schedules", owner).put("web", web).put("kiosk", owner);
+        boolean enhanced = gate();
+        return new JSONObject().put("suspend", owner).put("usage", usage)
+            .put("schedules", true).put("web", web).put("filtered_browser", !owner && FamilyBrowser.available())
+            .put("kiosk", owner || enhanced).put("gate", enhanced).put("overlay", overlay)
+            .put("notifications", Notice.enabled(context)).put("profile_owner", profile)
+            .put("admin", dpm != null && dpm.isAdminActive(admin))
+            .put("background", !context.getSystemService(android.app.ActivityManager.class).isBackgroundRestricted());
     }
 
     JSONArray rows(Map<String, Long> seconds) throws Exception {
@@ -136,8 +175,10 @@ final class DeviceInventory {
         if (!usage) return millis;
         long end = now.toInstant().toEpochMilli();
         long start = now.toLocalDate().atStartOfDay(now.getZone()).toInstant().toEpochMilli();
-        UsageEvents events = context.getSystemService(UsageStatsManager.class).queryEvents(start - 86400000L, end);
-        if (events == null) return millis;
+        UsageEvents events;
+        try { events = context.getSystemService(UsageStatsManager.class).queryEvents(start - 86400000L, end); }
+        catch (SecurityException denied) { events = null; }
+        if (events == null) { usage = false; return millis; }
         Map<String, Long> opened = new HashMap<>();
         UsageEvents.Event event = new UsageEvents.Event();
         while (events.hasNextEvent()) {

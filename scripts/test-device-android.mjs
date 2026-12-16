@@ -1,4 +1,4 @@
-// Integration test for the disposable Device Owner emulator described in android-child/README.md.
+// Integration test for the disposable Device Owner emulator described in docs/device-control/TEST_REPORT.md.
 // PostgreSQL and Android run their production policy code. ADB transports the snapshot and receipt.
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
@@ -22,7 +22,7 @@ function probe(policy) {
 function verifyLaunch(blocked) {
   adb('shell','am','start','-W','-n',pkg + '/android.app.Activity');
   const focus = adb('shell','dumpsys','activity','activities')
-    .split('\n').find(line => line.includes('mResumedActivity:'));
+    .split('\n').find(line => /(?:mResumedActivity:|topResumedActivity=)\s*ActivityRecord/.test(line));
   assert.ok(focus, 'Android did not report the resumed activity.');
   assert.equal(focus.includes(pkg + '/'), !blocked, 'Unexpected foreground activity: ' + focus);
 }

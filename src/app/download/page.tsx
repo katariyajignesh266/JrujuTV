@@ -13,8 +13,8 @@ export const metadata = {
 
 const features = [
   { icon: ShieldCheck, name: 'Parental controls' },
-  { icon: LayoutGrid, name: 'App management' },
-  { icon: Timer, name: 'Screen time' },
+  { icon: LayoutGrid, name: 'Visible apps' },
+  { icon: Timer, name: kidsRelease.stable ? 'Screen time' : 'Sync history' },
   { icon: Cloud, name: 'Cloud sync' },
 ];
 
@@ -27,7 +27,7 @@ export default function DownloadKidsPage() {
             <div className={styles.intro}>
               <p className={styles.eyebrow}><ShieldCheck size={17} aria-hidden /> Device Control</p>
               <h1 id="kids-title">JrujuTV <span>Kids</span></h1>
-              <p className={styles.tagline}>A safer digital experience for your family.</p>
+              <p className={styles.tagline}>Link your existing phone. Keep your apps, accounts and files.</p>
             </div>
             <Image
               className={styles.art}
@@ -46,7 +46,7 @@ export default function DownloadKidsPage() {
                   <circle cx="7" cy="10.5" r="1.1" fill="white" />
                   <circle cx="17" cy="10.5" r="1.1" fill="white" />
                 </svg>
-                {kidsRelease.android} <span>·</span> Version {kidsRelease.version}
+                {kidsRelease.android} <span>·</span> Version {kidsRelease.version}{!kidsRelease.stable && ' preview'}
               </p>
               <DownloadActions />
             </div>

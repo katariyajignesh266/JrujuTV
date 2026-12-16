@@ -46,4 +46,7 @@ test('Web Push is confined to recognized browser providers and uses the existing
   assert.equal(payload.data.url, '/device-control');
   assert.equal(payload.data.event_id, 'test');
   assert.equal(payload.title, 'JruJu TV');
+  const permission = JSON.parse(parentNotice({ kind: 'permission_lost', event_id: 'test', occurred_at: '2026-12-06' }));
+  assert.match(permission.body, /lost a protection permission/);
+  assert.equal(permission.data.url, '/device-control');
 });

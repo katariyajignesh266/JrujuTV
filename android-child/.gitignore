@@ -4,6 +4,13 @@
 *.apk
 local.properties
 config.properties
+**/release/*.apk
+**/release/*.aab
+**/release/output-metadata.json
+**/google-services.json
+*.keystore
+*.jks
+*.p12
 **/google-services.json
 *.keystore
 *.jks

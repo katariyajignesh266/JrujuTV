@@ -27,7 +27,7 @@ public final class WatchActivity extends Activity {
             return insets;
         });
         Button back = new Button(this);
-        back.setText("Back to device controls"); back.setAllCaps(false); back.setOnClickListener(v -> finish()); page.addView(back);
+        back.setText(R.string.back_to_controls); back.setAllCaps(false); back.setOnClickListener(v -> finish()); page.addView(back);
         browser = new WebView(this); page.addView(browser, new LinearLayout.LayoutParams(-1, 0, 1)); setContentView(page);
         WebSettings settings = browser.getSettings();
         settings.setJavaScriptEnabled(true); settings.setDomStorageEnabled(true);

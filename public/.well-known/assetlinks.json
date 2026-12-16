@@ -1,0 +1,12 @@
+[
+  {
+    "relation": ["delegate_permission/common.handle_all_urls"],
+    "target": {
+      "namespace": "android_app",
+      "package_name": "com.jrujutv.kids",
+      "sha256_cert_fingerprints": [
+        "63:F0:6A:11:09:89:DE:88:2B:7E:BB:B3:45:FF:2A:DC:66:C1:74:F0:AD:8F:13:C3:AA:5F:3C:CD:BE:2E:F7:92"
+      ]
+    }
+  }
+]

@@ -1,0 +1,14 @@
+<resources>
+    <string name="family_rule">JrujuTV Kids · Family rule</string>
+    <string name="restricted">%1$s is restricted</string>
+    <string name="home">Return to Home</string>
+    <string name="ask_parent">Request access from my parent</string>
+    <string name="stop_enhanced">Stop Enhanced protection</string>
+    <string name="guardian_consent">I am the guardian and authorize this device link and the data shown above.</string>
+    <string name="browser_scope">JrujuTV Kids · Website rules apply here only. Sites that need scripts or cookies may not work.</string>
+    <string name="browser_open">Open HTTPS page</string>
+    <string name="browser_host">JrujuTV Kids · %1$s</string>
+    <string name="browser_denied">Family browser · Address unavailable. Check the HTTPS address and family rules.</string>
+    <string name="check_invitation">JrujuTV Kids · Checking the guardian invitation…</string>
+    <string name="back_to_controls">Back to device controls</string>
+</resources>

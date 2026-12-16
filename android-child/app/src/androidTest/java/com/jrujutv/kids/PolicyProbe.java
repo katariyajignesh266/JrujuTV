@@ -19,6 +19,11 @@ public final class PolicyProbe extends Instrumentation {
     @Override public void onStart() {
         Bundle result = new Bundle();
         try {
+            if (args.containsKey("family_step")) {
+                result.putString("receipt", PersonalProbe.run(this, args.getString("family_step")).toString());
+                finish(Activity.RESULT_OK, result);
+                return;
+            }
             String raw = args.getString("snapshot", "");
             if (raw.length() > 16384) throw new IllegalArgumentException("Snapshot too large.");
             JSONObject policy = new JSONObject(new String(Base64.decode(raw, Base64.URL_SAFE | Base64.NO_WRAP), StandardCharsets.UTF_8));
@@ -31,7 +36,7 @@ public final class PolicyProbe extends Instrumentation {
                 Set<String> allowed = new HashSet<>(Arrays.asList(FIXTURE, context.getPackageName()));
                 if (!allowed.containsAll(PolicyEngine.strings(policy.optJSONArray("blocked"))) ||
                     !allowed.containsAll(PolicyEngine.strings(vault.data.optJSONArray("owned"))) ||
-                    policy.optBoolean("kiosk") || vault.data.has("chromeOwned") || vault.data.has("kioskOwned"))
+                    policy.has("temporary") || policy.optBoolean("kiosk") || vault.data.has("chromeOwned") || vault.data.has("kioskOwned"))
                     throw new IllegalArgumentException("The probe controls only the test fixture.");
                 JSONObject web = policy.optJSONObject("web");
                 if (web != null && ("allowlist".equals(web.optString("mode")) ||

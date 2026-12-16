@@ -6,6 +6,7 @@ grant select on public.children to authenticated;
 create function pg_temp.actor(u uuid,parent uuid default null) returns void language plpgsql as $$
 begin
   perform set_config('request.jwt.claims',jsonb_build_object('sub',u,'role','authenticated',
+    'amr',jsonb_build_array(jsonb_build_object('method','otp','timestamp',floor(extract(epoch from now())))),
     'app_metadata',case when parent is null then '{}'::jsonb else jsonb_build_object('role','child','parent_id',parent) end)::text,true);
 end $$;
 create function pg_temp.check_test(ok boolean,msg text) returns void language plpgsql as $$

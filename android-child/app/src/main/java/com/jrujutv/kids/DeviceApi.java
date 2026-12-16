@@ -42,7 +42,10 @@ final class DeviceApi {
                     if (out.size() + read > 2 * 1024 * 1024) throw new IOException("Response exceeded size limit.");
                     out.write(buffer, 0, read);
                 }
-                JSONObject result = new JSONObject(out.toString("UTF-8"));
+                String json = out.toString("UTF-8");
+                if (path.equals("/rest/v1/rpc/dc_managed_ready"))
+                    return new JSONObject().put("ready", "true".equals(json.trim()));
+                JSONObject result = new JSONObject(json);
                 if (result.has("error")) throw new IOException("The server declined this device action. Check the code, account and device link.");
                 return result;
             }
@@ -84,8 +87,16 @@ final class DeviceApi {
         saveSession(post("/auth/v1/token?grant_type=refresh_token", "", new JSONObject().put("refresh_token", vault.data.getString("refresh"))));
     }
 
-    void enroll(String username, String pin, String code, String name) throws Exception {
+    boolean managedReady(String code) throws Exception {
+        return Pairing.managed(code) && post("/rest/v1/rpc/dc_managed_ready", "",
+            new JSONObject().put("p_code", code)).getBoolean("ready");
+    }
+
+    void enroll(String username, String pin, String code, String name, boolean managed) throws Exception {
         if (vault.data.has("device")) throw new IOException("This device is already linked.");
+        if (managed && (!Pairing.managed(code) || !code.equals(vault.data.optString("setupSession"))))
+            throw new IOException("No valid Android setup invitation. Request a new ordinary pairing code.");
+        if (!managed) code = Pairing.manual(code);
         vault.data.remove("child");
         signIn(username, pin);
         if (vault.data.has("secret")) {
@@ -102,6 +113,7 @@ final class DeviceApi {
         JSONObject info = new JSONObject().put("code", code).put("installation_id", vault.installationId())
             .put("name", name).put("manufacturer", Build.MANUFACTURER).put("model", Build.MODEL)
             .put("android_version", Build.VERSION.RELEASE);
+        if (managed) info.put("mode", "managed");
         finishEnrollment(rpc("redeem", info));
     }
 
@@ -109,6 +121,7 @@ final class DeviceApi {
         String verifier = result.getString("recovery_hash");
         if (!verifier.matches("[a-f0-9]{64}")) throw new IOException("Server returned an invalid recovery verifier.");
         vault.data.put("device", result.getString("device_id")).put("recovery_hash", verifier);
+        vault.data.remove("setupSession");
         vault.save();
     }
 }

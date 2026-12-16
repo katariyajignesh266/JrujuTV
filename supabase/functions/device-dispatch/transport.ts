@@ -57,6 +57,7 @@ export function browserPushEndpoint(value: string) {
 const notices: Record<string, string> = {
   paired: 'A new device was linked to your family.',
   protection_changed: 'Device protection settings have changed.',
+  permission_lost: 'A family device lost a protection permission. Open Device Control to review.',
   new_app: 'New apps are available to review.',
   limit_reached: 'A device reported a screen-time limit.',
   access_requested: 'Your child requested access to an app.',

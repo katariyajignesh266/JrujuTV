@@ -14,44 +14,57 @@ final class PolicyEngine {
     String reason = "";
 
     PolicyEngine(DeviceInventory inventory, Vault vault) { this.inventory = inventory; this.vault = vault; }
-    static Set<String> strings(JSONArray list) throws Exception {
-        Set<String> set = new TreeSet<>();
-        if (list != null) for (int i = 0; i < list.length(); i++) set.add(list.getString(i));
-        return set;
-    }
+    FamilyRules rules;
+    final Map<String, String> gated = new TreeMap<>();
+    final JSONObject explanations = new JSONObject();
+
+    static Set<String> strings(JSONArray list) throws Exception { return FamilyRules.strings(list); }
     void problem(String state, String detail) {
         if ("applied".equals(status)) { status = state; reason = detail; }
     }
     void apply(JSONObject policy, ZonedDateTime now, Map<String, Long> usage) throws Exception {
-        Set<String> wanted = strings(policy.optJSONArray("blocked"));
-        if (policy.optBoolean("kiosk")) {
-            if (inventory.owner) wanted.addAll(inventory.entertainmentPackages());
-            else problem("permission_required", "JrujuTV Only Mode requires a fully managed device.");
+        Set<String> entertainment = policy.optBoolean("kiosk") ? inventory.entertainmentPackages() : Collections.emptySet();
+        rules = new FamilyRules(policy, now, usage, inventory.usage, entertainment);
+        if (rules.usageMissing) problem("permission_required", "Usage sharing and Android Usage Access are needed for daily limits.");
+        Set<String> eligible = new TreeSet<>();
+        for (String pkg : rules.reasons.keySet()) {
+            if (inventory.blockable(pkg)) {
+                eligible.add(pkg);
+                explanations.put(pkg, rules.explain(pkg));
+            } else problem("unsupported", "Protected or unavailable app: " + pkg);
         }
-        JSONArray schedules = policy.optJSONArray("schedules");
-        if (schedules != null) for (int i = 0; i < schedules.length(); i++) {
-            JSONObject schedule = schedules.getJSONObject(i);
-            if (!schedule.getBoolean("enabled")) continue;
-            Set<Integer> days = new HashSet<>();
-            JSONArray sequence = schedule.getJSONArray("days");
-            for (int j = 0; j < sequence.length(); j++) days.add(sequence.getInt(j));
-            if (TimeRules.active(days, LocalTime.parse(schedule.getString("start")), LocalTime.parse(schedule.getString("end")), now))
-                wanted.addAll(strings(schedule.getJSONArray("packages")));
-        }
-        JSONObject limits = policy.optJSONObject("limits");
-        if (limits != null) {
-            Iterator<String> keys = limits.keys();
-            while (keys.hasNext()) {
-                String pkg = keys.next();
-                if (!inventory.usage) { problem("permission_required", "Android usage access is required for daily limits."); continue; }
-                if (usage.getOrDefault(pkg, 0L) >= 60L * limits.getInt(pkg)) wanted.add(pkg);
+        if (inventory.owner) {
+            applyManaged(eligible);
+        } else {
+            if (!strings(vault.data.optJSONArray("owned")).isEmpty() || vault.data.has("chromeOwned"))
+                problem("permission_required", "The previous managed restrictions need administrator review.");
+            if (inventory.gate()) {
+                for (String pkg : eligible) gated.put(pkg, rules.explain(pkg));
+                if (!FamilyGate.install(inventory.context, vault.data.optInt("version"), gated)) {
+                    gated.clear();
+                    problem("permission_required", "Enhanced protection stopped. Check permissions and start it on this phone.");
+                }
+            } else if (!rules.requiresRestriction.isEmpty() || policy.optBoolean("kiosk")) {
+                problem("permission_required", "App restriction screens are off. Start Enhanced protection on this phone.");
+            } else if ("applied".equals(status) && (policy.optJSONArray("schedules") != null && policy.getJSONArray("schedules").length() > 0
+                       || policy.optJSONObject("limits") != null && policy.getJSONObject("limits").length() > 0)) {
+                reason = "Reminders only. Enhanced protection is off.";
             }
+            JSONObject web = policy.optJSONObject("web");
+            if (web != null && ("allowlist".equals(web.optString("mode")) || web.getJSONArray("domains").length() > 0)
+                && !FamilyBrowser.available()) problem("unsupported", "Install or enable Android System WebView to use the family browser.");
         }
-        JSONObject overrides = policy.optJSONObject("overrides");
-        if (overrides != null) for (Iterator<String> it = overrides.keys(); it.hasNext();) {
-            String pkg = it.next();
-            if (OffsetDateTime.parse(overrides.getString(pkg)).toInstant().isAfter(now.toInstant())) wanted.remove(pkg);
+        for (String pkg : inventory.apps.keySet()) {
+            try { actual.put(pkg, inventory.suspended(pkg)); } catch (PackageManager.NameNotFoundException ignored) { }
         }
+        if (inventory.owner) {
+            try { ChromeRules.apply(inventory, vault, policy.optJSONObject("web")); }
+            catch (UnsupportedOperationException e) { problem("unsupported", e.getMessage()); }
+            catch (SecurityException e) { problem("permission_required", "Chrome management permission is required."); }
+            catch (Exception e) { problem("failed", "Android could not verify the Chrome URL settings."); }
+        }
+    }
+    private void applyManaged(Set<String> wanted) throws Exception {
         Set<String> owned = strings(vault.data.optJSONArray("owned"));
         Set<String> packages = new TreeSet<>(owned);
         packages.addAll(wanted);
@@ -87,13 +100,6 @@ final class PolicyEngine {
                 problem("failed", "Android rejected a restriction change for " + pkg);
             }
         }
-        for (String pkg : inventory.apps.keySet()) {
-            try { actual.put(pkg, inventory.suspended(pkg)); } catch (PackageManager.NameNotFoundException ignored) { }
-        }
-        try { ChromeRules.apply(inventory, vault, policy.optJSONObject("web")); }
-        catch (UnsupportedOperationException e) { problem("unsupported", e.getMessage()); }
-        catch (SecurityException e) { problem("permission_required", "Chrome management permission is required."); }
-        catch (Exception e) { problem("failed", "Android could not verify the Chrome URL settings."); }
     }
     private void saveOwned(Set<String> owned) throws Exception {
         vault.data.put("owned", new JSONArray(owned));

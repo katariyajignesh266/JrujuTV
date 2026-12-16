@@ -1,0 +1,74 @@
+# JrujuTV Kids for families
+
+## Existing Android phone
+
+**Keep your apps, Google accounts, photos and files.** Use your phones only. No reset or computer is needed. Do not clear storage or uninstall the current app to update. A family member must be present and agree to the setup.
+
+The current public preview supports manual pairing. The following QR and Enhanced features require the approved 1.1.0 update and corresponding website. Check the version before you start.
+
+### For parents
+
+1. Sign in on your phone. Open **Device Control**, choose the right child and tap **Link device**. Choose **Enhanced Family Protection** on an existing phone or **Standard Family Protection** for reports and reminders. Read the data sharing notice together.
+2. Open [Download JrujuTV Kids](https://jrujutv.onrender.com/download) on the child's Android 9 or later phone. The download QR only opens this page. Check the version and source. Have Android confirm Install or Update. If Android blocks it, keep the existing app and stop. Never turn off a security safeguard.
+3. Confirm guardian consent and generate a pairing code. Save the **private recovery code** somewhere safe away from the phone. Only then reveal the 12-character pairing code or ordinary pairing QR. Each invitation lasts 10 minutes. Revoke it if you are unsure who saw it. Creating another replaces the earlier invitation.
+4. Help your child sign in and pair. After the link appears, open **Device settings**. Check the phone model, contact time, notification status and reported protection. Choose the right phone before changing any rules.
+5. For Enhanced, choose an eligible app and tap **Restrict**. To remove the manual rule, choose **Allow**. Select an app for a temporary rule or additional time. A timed exception starts on approval. A slow connection can shorten the time available. Check **Activity report** for access requests and device responses. Enable site notifications to receive supported parent alerts.
+6. Choose your time zone in **Screen time**, **Study mode** or **Bedtime mode**. Select the days a schedule starts. An end time earlier than the start continues past midnight. Scheduled rules add together. Leave school and essential apps outside the selection. **JrujuTV only mode** selectively restricts entertainment apps and leaves other apps available.
+
+### For children
+
+1. Open Kids with your parent. Read the privacy notice. Enter your child username and password, then enter the pairing code or tap **Scan pairing QR**. If the scanner is unavailable, type the code. A guardian approves the link. Allow the visible notification, then tap **Link device** again if prompted.
+2. Standard shows the app list to your parent. If you both agree to screen time reports, allow **Usage Access**, return to Kids and choose **Share daily usage with my parent**. This shares daily time per app. Standard reminders leave apps available.
+3. To try Enhanced, review **Display over other apps** in Android Settings. Return to Kids and tap **Start Enhanced protection**. Read the explanation together before agreeing. The app checks which app is open while unlocked and can display a family rule on selected apps. Your parent sees when a restriction screen was reported. You can stop it in the notification or Kids, stop daily sharing or revoke permissions in Settings. If a permission is unavailable, use Standard. After a restart or update, check the status and start Enhanced again if desired.
+4. A family screen explains the reason and timing. Choose **Request access from my parent** or **Return to Home**. You can also ask in Kids. A request needs internet. Other rules can still apply when one ends.
+5. For family website rules, open the **family browser** in Kids. Other browsers and apps have their own connections. Some sites need cookies or scripts and may not work. Your messages, passwords, private files and browsing content are outside family reporting.
+
+### Understand the report and recover
+
+- **Requested** means the parent saved a rule. **Policy synchronized** means the phone responded. **Restriction enabled** is the app-level rule reported by the phone. **Restriction encountered** records a reported screen. Only the separate **Android suspension confirmed** status indicates an OS suspension.
+- Notifications, recent apps, split screen, picture-in-picture, background audio and battery restrictions can affect Enhanced. A missing permission, offline phone or older report can make current protection uncertain. Reconnect, open Kids and tap **Sync device**, then **Refresh status**. Do not remove accounts or apps.
+- A parent can select **Device settings → Unlink device** and wait for confirmation. Offline, use **Parent recovery** in Kids with the private code. Reconnect to finalize. Renew the same child's sign-in if needed. Keep the recovery code until the parent sees confirmation. If the code is lost, use the authenticated parent dashboard online.
+- Unlinking releases JrujuTV rules. If you later choose **Delete unlinked cloud record**, it removes that historical cloud record only. This separate decision cannot erase the phone.
+
+## Optional new dedicated device
+
+Only use a new, empty device on its welcome screen with compatible Android 12+ setup and a guardian. A separate reset erases personal data. **Do not reset a personal phone for this feature.** Android ownership may remain even after unlinking. If any step would erase data, stop.
+
+Once the option is approved and enabled, sign in again as the parent. Choose **Fully Managed Protection**, confirm the device is empty, save the recovery code and generate the setup QR. Use Android's own QR enrollment scanner at the welcome screen, connect to Wi-Fi and review Android's notices. Let Android verify and install the app. Never scan this QR inside Kids. After setup, open Kids, sign in as the selected child and confirm the link. If the invitation expires after setup, use a fresh ordinary pairing code. Check the reported Android authority before expecting suspension. If unsupported, use ordinary setup. Contact the device maker about any remaining Android ownership.
+
+---
+
+# પરિવાર માટે ગુજરાતી માર્ગદર્શિકા
+
+## હાલનો Android ફોન
+
+**ફોન રીસેટ કરવાની, ઍપ કાઢવાની કે Google ખાતું દૂર કરવાની જરૂર નથી.** ફોટા, ફાઇલો અને ઍપ ફોન પર જ રહે છે. કમ્પ્યુટરની જરૂર નથી. હાલની ઍપ ઉપર જ અપડેટ કરો. ઇન્સ્ટોલ ન થાય તો ઍપ કે તેનો ડેટા કાઢશો નહીં.
+
+હાલના જાહેર પ્રિવ્યૂમાં પેરિંગ કોડ હાથેથી લખી શકાય છે. QR પેરિંગ અને Enhanced માટે મંજૂર થયેલું 1.1.0 અપડેટ અને નવી વેબસાઇટ જરૂરી છે.
+
+### વાલી માટે
+
+1. ફોન પર સાઇન ઇન કરો. **Device Control** માં બાળક પસંદ કરી **Link device** દબાવો. હાલના ફોન માટે **Enhanced Family Protection** પસંદ કરો. માત્ર રિપોર્ટ અને યાદ અપાવતી સૂચના માટે **Standard Family Protection** પસંદ કરો. બાળક સાથે મળીને ગોપનીયતાની માહિતી વાંચો.
+2. બાળકના Android 9 કે પછીના ફોનમાં [સત્તાવાર ડાઉનલોડ પેજ](https://jrujutv.onrender.com/download) ખોલો. ડાઉનલોડનો QR ફક્ત પેજ ખોલે છે. વર્ઝન અને સ્રોત ચકાસો. Android માં **Install** અથવા **Update** પસંદ કરો. સુરક્ષાની ચેતવણી આવે તો અટકો.
+3. મંજૂરી આપીને પેરિંગ કોડ બનાવો. **રિકવરી કોડ ખાનગી રીતે અલગ સાચવો.** પેરિંગ માટે ફક્ત ૧૨ અક્ષરનો કોડ અથવા પેરિંગ QR વાપરો. કોડ ૧૦ મિનિટ ચાલે છે. શંકા હોય તો **Revoke code** દબાવો. નવો કોડ બનાવશો તો જૂનો બંધ થશે.
+4. લિંક થયા પછી **Device settings** માં સાચો ફોન, છેલ્લો સંપર્ક અને પરવાનગી તપાસો. **Restrict** થી ઍપ માટે નિયમ મૂકો. **Allow** થી હાથેથી મૂકેલો નિયમ હટે છે. બીજા નિયમો ચાલુ રહી શકે છે. સમય પૂરતો પ્રતિબંધ કે વધારાનો સમય આપવા ઍપ પસંદ કરો. **Activity report** માં બાળકની વિનંતી જુઓ. સૂચના મેળવવા વેબસાઇટ પર નોટિફિકેશન ચાલુ કરો.
+5. **Screen time**, **Study mode** અથવા **Bedtime mode** માં સમય વિસ્તાર, વાર અને સમય પસંદ કરો. ભારતમાં **Asia/Kolkata** પસંદ કરી શકો. રાત્રે શરૂ થયેલો નિયમ બીજા દિવસે પૂરો થઈ શકે છે. ભણતર અને જરૂરી ઍપને પસંદ ન કરો. **JrujuTV only mode** અમુક મનોરંજન ઍપ સુધી મર્યાદિત છે.
+
+### બાળક માટે
+
+1. વાલી સાથે Kids ખોલો. બાળકનું યુઝરનેમ, પાસવર્ડ અને પેરિંગ કોડ નાખો અથવા **Scan pairing QR** દબાવો. સ્કૅન ન થાય તો કોડ લખો. વાલીની મંજૂરીથી સૂચના ચાલુ કરી **Link device** દબાવો.
+2. Standard માં વાલીને ઍપની યાદી દેખાય છે. રોજનો વપરાશ શેર કરવા બંને સંમત હો તો **Usage Access** આપો અને Kids માં **Share daily usage with my parent** પસંદ કરો. Standard માં યાદ અપાવતી સૂચના આવે છે, ઍપ બંધ થતી નથી.
+3. Enhanced માટે **Display over other apps** ની પરવાનગી સમજો. મંજૂરી આપ્યા પછી Kids માં **Start Enhanced protection** પસંદ કરો. ફોન ખુલ્લો હોય ત્યારે કઈ ઍપ વપરાય છે તે ફોનમાં તપાસાય છે. પસંદ કરેલી ઍપ પર પરિવારની સ્ક્રીન દેખાય તેનો રિપોર્ટ વાલીને મળે છે. નોટિફિકેશન અથવા Kids માંથી Enhanced બંધ કરી શકાય છે. Settings માંથી પરવાનગી પાછી લઈ શકાય છે. પરવાનગી ન મળે તો Standard ચાલુ રાખો. ફોન ફરી ચાલુ થાય કે અપડેટ થાય પછી સ્થિતિ તપાસો.
+4. સ્ક્રીન પર કારણ અને સમય જુઓ. **પેરેન્ટની મંજૂરી માગો** અથવા **હોમ સ્ક્રીન પર જાઓ** પસંદ કરો. વિનંતી મોકલવા ઇન્ટરનેટ જરૂરી છે. વેબસાઇટના નિયમો ફક્ત Kids ના પરિવાર બ્રાઉઝરમાં લાગુ પડે છે. મેસેજ, પાસવર્ડ, ખાનગી ફાઇલો કે વેબપેજની સામગ્રી વાલીને મોકલાતી નથી.
+
+### સ્થિતિ અને રિકવરી
+
+**Requested** એટલે વિનંતી સાચવાઈ. **Policy synchronized** એટલે ફોનનો જવાબ મળ્યો. **Restriction enabled** એટલે ઍપની સ્ક્રીન માટે નિયમ ચાલુ છે. **Restriction encountered** એટલે સ્ક્રીન દેખાયાનો રિપોર્ટ મળ્યો. ફક્ત **Android suspension confirmed** એટલે Android એ ઍપ સ્થગિત કરી હોવાની પુષ્ટિ મળી. બે ઍપ એકસાથે ખુલ્લી હોય, નાની વિન્ડોમાં વીડિયો ચાલે કે બૅટરી બચાવવાનો વિકલ્પ ચાલુ હોય ત્યારે Enhanced મર્યાદિત રહી શકે છે.
+
+ઇન્ટરનેટ જોડીને **Sync device** અને પછી **Refresh status** દબાવો. લિંક દૂર કરવા વાલી **Device settings → Unlink device** પસંદ કરે. ઇન્ટરનેટ ન હોય તો Kids માં **Parent recovery** અને સાચવેલો કોડ વાપરો. પછી ઇન્ટરનેટ જોડો. પુષ્ટિ મળે ત્યાં સુધી કોડ સાચવો. કોડ ખોવાઈ જાય તો ઑનલાઇન વાલીના ખાતામાંથી અનલિંક કરો. ફોનનો ડેટા ભૂંસાતો નથી. અનલિંક પછી ક્લાઉડ રેકોર્ડ અલગથી કાઢશો તો ફક્ત JrujuTV પરનો અગાઉનો રેકોર્ડ દૂર થશે.
+
+## વૈકલ્પિક નવો અને ખાલી ફોન
+
+ફક્ત સુસંગત Android 12 કે પછીના નવા અને ખાલી ફોનની સ્વાગત સ્ક્રીન પર આ વિકલ્પ વાપરો. **રીસેટ કરવાથી ફોનનો વ્યક્તિગત ડેટા મટી જાય છે. હાલનો ફોન રીસેટ કરશો નહીં.** અનલિંક કર્યા પછી પણ Android નું સંચાલન રહી શકે છે.
+
+સુવિધા મંજૂર થયા પછી વાલી ફરી સાઇન ઇન કરી **Fully Managed Protection** પસંદ કરે, રિકવરી કોડ સાચવે અને સેટઅપ QR બનાવે. સ્વાગત સ્ક્રીન પર Android ના પોતાના સ્કૅનરથી QR વાંચો. Wi-Fi જોડીને સૂચના વાંચો. Android ને ઍપ ચકાસીને ઇન્સ્ટોલ કરવા દો. Kids માં આ QR સ્કૅન ન કરશો. સેટઅપ પછી બાળકના ખાતાથી સાઇન ઇન કરો. કોડની મુદત પૂરી થઈ હોય તો સામાન્ય નવો પેરિંગ કોડ વાપરો. ફોનની સ્થિતિ તપાસો. ડેટા કાઢવાનું કહે તો અટકો. આ વિકલ્પ ન મળે તો સામાન્ય સેટઅપ વાપરો.
