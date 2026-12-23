@@ -1,13 +1,13 @@
 {
   "packageName": "com.jrujutv.kids",
-  "version": "1.0.0",
-  "versionName": "1.0",
-  "versionCode": 1,
+  "versionName": "1.2.0",
+  "versionCode": 3,
   "minSdk": 28,
-  "sizeBytes": 8511672,
-  "sha256": "c694da125b88db00f169cf4ec584bd976d730c1ce95b768868b88dfd5bc73d54",
   "certificateSha256": "63f06a110989de882b7ebbb345ff2adc66c174f0ad8f13c3aa5f3ccdbe2ef792",
-  "stable": false,
+  "sizeBytes": 9470890,
+  "sha256": "f7af0e712027827192521f95058db492dd897d34d469dc3633a655a2d18a439a",
+  "version": "1.2.0",
+  "stable": true,
   "immutable": false,
   "managedTested": false
 }

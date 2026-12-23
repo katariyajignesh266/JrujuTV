@@ -205,7 +205,8 @@ export default function DownloadAppPage() {
               <Smartphone size={24} />
             </div>
             <h2 className="font-semibold text-fluid-sm text-content-primary">JrujuTV Kids</h2>
-            <p className="text-[12px] text-content-secondary">Device Control for your child’s phone or tablet · {kidsRelease.android}</p>
+            <p className="text-[12px] text-content-secondary">Device Control for your child’s phone or tablet</p>
+            <p className="text-xs font-semibold text-content-primary">{kidsRelease.android} · Version {kidsRelease.version}</p>
             <Link
               href={ROUTES.kidsDownload}
               className="mt-2 rounded-xl bg-violet-700 px-4 py-3 text-xs font-semibold text-white hover:bg-violet-800"

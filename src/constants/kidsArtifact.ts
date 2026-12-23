@@ -2,9 +2,12 @@
 export const signerSha256 = '63f06a110989de882b7ebbb345ff2adc66c174f0ad8f13c3aa5f3ccdbe2ef792';
 export const packageName = 'com.jrujutv.kids';
 export const repository = 'katariyajignesh266/JrujuTV';
-export const fileName = 'JrujuTV-Kids.apk';
 const releases = `https://github.com/${repository}/releases`;
 const previewSha256 = 'c694da125b88db00f169cf4ec584bd976d730c1ce95b768868b88dfd5bc73d54';
+// GitHub published this specific signed build without release immutability.
+// Pin its exact bytes for personal devices. Other stable releases must be immutable.
+export const mutableReleaseVersion = '1.2.0';
+const mutableSha256 = 'f7af0e712027827192521f95058db492dd897d34d469dc3633a655a2d18a439a';
 
 type Artifact = {
   packageName: string; version: string; versionName: string; versionCode: number;
@@ -18,16 +21,22 @@ export function checkedRelease(artifact: Artifact) {
   const legacy = version === '1.0.0' && versionName === '1.0' && versionCode === 1 &&
     sha256 === previewSha256 &&
     sizeBytes === 8511672 && stable === false && immutable === false && managedTested === false;
+  const pinned = version === mutableReleaseVersion;
+  const validHosting = pinned
+    ? versionCode === 3 && sizeBytes === 9470890 && sha256 === mutableSha256 &&
+      immutable === false && managedTested === false
+    : immutable === true && sha256 !== mutableSha256;
   if (artifact.packageName !== packageName || certificateSha256 !== signerSha256 ||
       minSdk !== 28 || !Number.isSafeInteger(sizeBytes) || sizeBytes <= 0 ||
       !Number.isSafeInteger(versionCode) || typeof version !== 'string' ||
       !/^\d+\.\d+\.\d+$/.test(version) || typeof sha256 !== 'string' || !/^[a-f0-9]{64}$/.test(sha256) ||
       (!legacy && (versionCode < 2 || version === '1.0.0' || sha256 === previewSha256 ||
-        versionName !== version || stable !== true || immutable !== true ||
+        versionName !== version || stable !== true || !validHosting ||
         typeof managedTested !== 'boolean'))) {
     throw new Error('Release metadata failed validation. Verify the signed Android APK before deployment.');
   }
   // Derive URLs from the validated tag, never accept download locations from request data.
+  const fileName = pinned ? 'app-release.apk' : 'JrujuTV-Kids.apk';
   return Object.freeze({
     packageName, version, versionName, versionCode, minSdk, sizeBytes, sha256, certificateSha256,
     stable, immutable, managedReady: stable && immutable && managedTested && versionCode >= 2,

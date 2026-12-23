@@ -3,6 +3,7 @@
 import { useMemo, useState } from 'react';
 import { AppWindow, Search, ShieldCheck } from 'lucide-react';
 import type { Confirm, ConfirmPolicy, Section } from './DeviceControl';
+import { kidsRelease } from '@/constants/kidsRelease';
 import { ROUTES } from '@/constants/nav';
 import { commandLabel, duration, protection, when, type Dashboard, type Device, type Schedule } from './device-data';
 import styles from './DeviceControl.module.css';
@@ -64,7 +65,7 @@ export function ApplicationPanel({ data, confirmPolicy, request, busy }: PanelPr
     request({ action, title, description, body: { expected_version: device.version, package_name: pkg, minutes } });
   return <>
     {device.state !== 'active' ? <p>These are historical observations. New restrictions are disabled.</p> :
-      !canRestrict ? <p className={styles.notice}>App restrictions are off. For an Enhanced link, check notifications, Usage Access and Display over other apps with your child. Kids 1.2 starts protection automatically once setup is complete.</p> :
+      !canRestrict ? <p className={styles.notice}>App restrictions are off. For an Enhanced link, check notifications, Usage Access and Display over other apps with your child. Kids {kidsRelease.version} starts protection automatically once setup is complete.</p> :
       <p>{managed ? 'Block requests Android suspension. Only the phone can confirm the result.' :
         'Restrict requests the Kids screen. An encounter means the phone reported showing it. It does not suspend the app.'} Select one app for timed changes.</p>}
     {absent.length > 0 && device.state === 'active' && <button disabled={busy} onClick={() => change(absent, false)}>Remove manual rules for unavailable apps ({absent.length})</button>}
@@ -318,7 +319,7 @@ export function SettingsPanel({ device, busy, request }: { device: Device; busy:
   const state = (flag: boolean | undefined) => flag == null ? 'Not reported' : flag ? 'Yes' : 'No';
   const name = nickname.trim();
   const checks = [
-    ['Kids version', device.app_version || 'Not reported'],
+    ['Installed Kids version', device.app_version || 'Not reported'],
     ['Last contact', when(device.last_seen)],
     ['App inventory', when(device.inventory_at)],
     ['Notifications allowed', state(caps.notifications)],
@@ -346,7 +347,7 @@ export function SettingsPanel({ device, busy, request }: { device: Device; busy:
       {caps.profile_owner && <p>Android limits profile management to that profile. Personal apps remain outside that authority.</p>}
       {!managed && !enhanced && <p>Enhanced Family Protection starts automatically on supported phones with an Enhanced link and the required Android permissions. Standard links provide reminders.</p>}
       {(caps.background === false || device.push_registered === false) && <p className={styles.notice}>Updates may be delayed. Check connectivity and background battery settings with your child. Kids retries automatically.</p>}
-      <a className={styles.guideLink} href={ROUTES.kidsDownload} target="_blank" rel="noreferrer">Check the latest download and update guide</a>
+      <a className={styles.guideLink} href={ROUTES.kidsDownload} target="_blank" rel="noreferrer">Download JrujuTV Kids {kidsRelease.version} and view the update guide</a>
       <h3>Recovery and unlinking</h3>
       <p>Keep this device connected until it confirms removal of the JrujuTV rules. For offline recovery, use Parent recovery in Kids with your saved guardian code. Reconnect to finish.</p>
       <button disabled={busy} onClick={() => request({ title: 'Unlink ' + device.name + '?',

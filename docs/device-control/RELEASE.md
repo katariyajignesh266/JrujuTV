@@ -1,22 +1,22 @@
 # Android release and update runbook
 
-The automatic Enhanced candidate is 1.2.0 (version code 3). Apply migration 030 after 029, install the updated dispatch schedule and deploy the matching guardian dashboard before distributing it. Test an in-place upgrade from 1.1.0 with a previously active Enhanced link and a separate Standard link. Confirm permission prompts, visible protection, background updates, network recovery and guardian unlink. The staging package and unsigned production assembly are unsuitable for distribution.
+The automatic Enhanced release is 1.2.0 (version code 3). Apply migration 030 after 029, install the updated dispatch schedule and deploy the matching guardian dashboard. Test an in-place upgrade from 1.1.0 with a previously active Enhanced link and a separate Standard link. Confirm permission prompts, visible protection, background updates, network recovery and guardian unlink. The staging package and unsigned production assembly are unsuitable for distribution.
 
-## Distribution status on 16 December 2026
+## Distribution status on 23 December 2026
 
-The [public GitHub asset](https://github.com/katariyajignesh266/JrujuTV/releases/tag/v1.0.0) is the existing signed **preview**. GitHub reported `prerelease=true` and `immutable=false`. It remains available for manual pairing and the existing features. There is no approved stable Enhanced APK in this repository. Do not use this preview for managed QR setup or as a recommended update.
+The [public GitHub asset](https://github.com/katariyajignesh266/JrujuTV/releases/download/v1.2.0/app-release.apk) is the signed **1.2.0** release. GitHub reported `prerelease=false` and `immutable=false`. The release verifier accepts this exact build and digest for personal phones. Managed enrollment stays disabled. Future stable releases still require immutable tags.
 
 | Verified with GitHub’s public API, Android SDK tools and a direct HTTPS download | Result |
 |---|---|
-| Android package, version name, code | `com.jrujutv.kids`, 1.0, 1 |
+| Android package, version name, code | `com.jrujutv.kids`, 1.2.0, 3 |
 | Minimum and target Android SDK | 28 (Android 9), 36 |
-| Asset size | 8,511,672 bytes |
-| APK SHA-256 | `c694da125b88db00f169cf4ec584bd976d730c1ce95b768868b88dfd5bc73d54` |
+| Asset size | 9,470,890 bytes |
+| APK SHA-256 | `f7af0e712027827192521f95058db492dd897d34d469dc3633a655a2d18a439a` |
 | Signing certificate SHA-256 | `63f06a110989de882b7ebbb345ff2adc66c174f0ad8f13c3aa5f3ccdbe2ef792` |
 | Android verification | One signer, APK Signature Scheme v2, no debug flag |
 | HTTPS delivery | Public GitHub asset redirect to `release-assets.githubusercontent.com`, status 200, MIME `application/vnd.android.package-archive` |
 
-This verifies the observed bytes and provides a pin for upgrade compatibility. A mutable upstream preview can later change. Recheck before distribution. No Setup Wizard enrollment, signed in-place upgrade or physical-device behavior is proven by this audit.
+The upstream file can change after verification. Run `node scripts/kids-release.mjs check` before deployment and recheck after deployment. The redirect sends users directly to GitHub without verifying each download. Setup Wizard enrollment, signed in-place upgrades and physical-device behavior require separate tests.
 
 ## Build and verify a candidate
 
@@ -49,7 +49,7 @@ node scripts/test-kids-release.mjs
 node scripts/kids-release.mjs check
 ~~~
 
-`src/constants/kidsArtifact.json` is the approved release pointer. The redirect, public version API, guide and QR share it. A newer GitHub upload never promotes itself. `GET /api/kids/version` exposes a non-cacheable status including `stable`, `managedReady`, Android version code, minimum SDK, size, digests and immutable URL for approved releases. Only a higher compatible stable version should be offered. The user confirms the install with Android.
+`src/constants/kidsArtifact.json` is the approved release pointer. The redirect, public version API, guide and QR share it. A newer GitHub upload never promotes itself. `GET /api/kids/version` exposes a non-cacheable status including `stable`, `immutable`, `managedReady`, Android version code, minimum SDK, size, digests and version-specific URL. Only a higher compatible stable version should be offered. The user confirms the install with Android.
 
 ## Separate managed-device gate
 
@@ -69,4 +69,4 @@ The QR contains a version-specific download URL, URL-safe base64 of the 32-byte 
 
 [Android developer verification](https://developer.android.com/developer-verification) started for participating stores on certified devices in Brazil, Indonesia, Singapore and Thailand on 30 September 2026, with wider rollout planned from 2027. Confirm current country, channel and account eligibility before distribution. Direct APK hosting does not confer Android or Play approval. A full Android Developer Console registration has a US$25 fee. Limited distribution is free for eligible users with a cap of 50 devices. See the [verification FAQ](https://developer.android.com/developer-verification/guides/faq). Review [Google Play monitoring requirements](https://support.google.com/googleplay/android-developer/answer/12955211) and foreground service declarations separately if targeting Play.
 
-The unchanged website redirect adds no APK bandwidth on Render. One preview download per device is about 8.5 MB, 85 MB, 851 MB and 8.51 GB for 1, 10, 100 and 1,000 devices respectively. Retries, updates and larger APKs increase that traffic. The website has no per-request dependency on GitHub’s API. The release audit uses it only when an operator runs the check.
+GitHub serves the APK bytes. One 1.2.0 download per device uses about 9.47 MB, 94.7 MB, 947 MB and 9.47 GB for 1, 10, 100 and 1,000 devices respectively. Retries, updates and larger APKs increase that traffic. The website has no per-request dependency on GitHub’s API. The release audit uses it only when an operator runs the check.

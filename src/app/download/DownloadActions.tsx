@@ -68,7 +68,7 @@ export function DownloadActions() {
       )}
       {qrUrl && (
         <InfoDialog title="Open on the child’s phone" close={() => setQrUrl('')}>
-          <p>Scan with the Android camera to open this guide. This code cannot link a device or start managed setup.</p>
+          <p>Scan with the Android camera to open the JrujuTV Kids {kidsRelease.version} download guide. This code cannot link a device or start managed setup.</p>
           <QRCodeSVG className={styles.code} value={qrUrl} size={246} level="M" marginSize={4} role="img" title="JrujuTV Kids download page" />
           <p className={styles.url}>{qrUrl}</p>
         </InfoDialog>

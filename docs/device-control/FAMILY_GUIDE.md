@@ -4,7 +4,7 @@
 
 **Keep your apps, Google accounts, photos and files.** Use your phones only. No reset or computer is needed. Do not clear storage or uninstall the current app to update. A family member must be present and agree to the setup.
 
-The current public preview supports manual pairing. Automatic Enhanced setup needs Kids 1.2.0, an updated website and a compatible server. Check the version before you start.
+JrujuTV Kids 1.2.0 (build 3) supports pairing by code or QR. Look for `app-release.apk` in Downloads. If Kids is already installed, choose **Update** to keep the existing link. After the phone syncs, the parent can check the installed version under **Device settings**.
 
 ### For parents
 
@@ -44,7 +44,7 @@ Once the option is approved and enabled, sign in again as the parent. Choose **F
 
 **ફોન રીસેટ કરવાની, ઍપ કાઢવાની કે Google ખાતું દૂર કરવાની જરૂર નથી.** ફોટા, ફાઇલો અને ઍપ ફોન પર જ રહે છે. કમ્પ્યુટરની જરૂર નથી. હાલની ઍપ ઉપર જ અપડેટ કરો. ઇન્સ્ટોલ ન થાય તો ઍપ કે તેનો ડેટા કાઢશો નહીં.
 
-હાલના જાહેર પ્રિવ્યૂમાં પેરિંગ કોડ હાથેથી લખી શકાય છે. આપમેળે Enhanced સેટઅપ માટે Kids 1.2.0, અપડેટ કરેલી વેબસાઇટ અને સુસંગત સર્વર જરૂરી છે.
+JrujuTV Kids 1.2.0 (બિલ્ડ 3)માં કોડ લખીને અથવા QR સ્કૅન કરીને પેરિંગ કરી શકાય છે. Downloadsમાં `app-release.apk` ખોલો. Kids પહેલેથી ઇન્સ્ટોલ કરેલી હોય તો હાલની લિંક જાળવવા **Update** પસંદ કરો. ફોન સિંક થાય પછી વાલી **Device settings** માં ઇન્સ્ટોલ થયેલું વર્ઝન જોઈ શકે છે.
 
 ### વાલી માટે
 

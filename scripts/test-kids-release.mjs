@@ -17,11 +17,30 @@ test('APK and Android App Links use one signing identity', async () => {
   const [statement] = JSON.parse(await read('public/.well-known/assetlinks.json'));
   assert.equal(statement.target.package_name, release.packageName);
   assert.deepEqual(statement.target.sha256_cert_fingerprints, [signerSha256.toUpperCase().match(/../g).join(':')]);
-  assert.match(release.apkUrl, /^https:\/\/github\.com\/katariyajignesh266\/JrujuTV\/releases\/download\/v\d+\.\d+\.\d+\/JrujuTV-Kids\.apk$/);
-  if (!pin.stable) {
-    assert.equal(release.versionCode, 1);
-    assert.equal(provisioningQr(pin, session), null);
+  assert.equal(release.apkUrl, 'https://github.com/katariyajignesh266/JrujuTV/releases/download/v1.2.0/app-release.apk');
+  assert.equal(release.versionName, '1.2.0');
+  assert.equal(release.versionCode, 3);
+  assert.equal(release.sizeBytes, 9470890);
+  assert.equal(release.size, '9.5 MB');
+  assert.equal(release.sha256, 'f7af0e712027827192521f95058db492dd897d34d469dc3633a655a2d18a439a');
+  assert.equal(release.stable, true);
+  assert.equal(release.immutable, false);
+  assert.equal(release.managedReady, false);
+  assert.equal(provisioningQr(pin, session), null);
+});
+
+test('Only the verified v1.2.0 build may use the mutable stable asset', () => {
+  for (const invalid of [{ sha256: 'a'.repeat(64) }, { versionCode: 4 }, { sizeBytes: 9470891 },
+    { stable: false }, { immutable: true }, { managedTested: true }, { versionName: '1.2.1' },
+    { version: '1.2.1', versionName: '1.2.1' }]) {
+    assert.throws(() => checkedRelease({ ...pin, ...invalid }));
   }
+  const release = checkedRelease({ ...pin, fileName: 'other.apk', apkUrl: 'https://example.invalid/' });
+  const asset = { name: 'app-release.apk', state: 'uploaded', content_type: 'application/vnd.android.package-archive',
+    browser_download_url: checkedRelease(pin).apkUrl, size: pin.sizeBytes, digest: 'sha256:' + pin.sha256 };
+  const meta = { tag_name: 'v1.2.0', draft: false, prerelease: false, immutable: false, assets: [asset] };
+  validateHosting(meta, release);
+  assert.throws(() => validateHosting({ ...meta, assets: [{ ...asset, name: 'JrujuTV-Kids.apk' }] }, release));
 });
 
 test('Reject bad metadata, old signatures and untested managed enrollment', () => {

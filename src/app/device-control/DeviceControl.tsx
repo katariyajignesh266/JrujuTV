@@ -7,6 +7,7 @@ import { ArrowRight, Clock3, History, ListFilter, LockKeyhole, Moon,
   Plus, RefreshCw, Settings2, ShieldCheck, Smartphone, Sun, Timer, X } from 'lucide-react';
 import { FamilyAvatar } from '@/components/shared/FamilyAvatar';
 import { FamilyDialog } from '@/components/shared/FamilyDialog';
+import { kidsRelease } from '@/constants/kidsRelease';
 import { ROUTES } from '@/constants/nav';
 import { createClient } from '@/lib/supabase/client';
 import { useAuthStore } from '@/store/authStore';
@@ -251,7 +252,10 @@ function DeviceView({ childId, deviceId, revision, refreshAll, offline }: {
         <div><dt>Pending requests</dt><dd>{pending}</dd></div>
       </dl>
       <div className={styles.statusLine}><span><Clock3 size={14} /> Last contact {lastSeen}</span>
-        {device.app_version && <span>Kids {device.app_version}</span>}
+        {device.app_version && <span>Installed · Kids {device.app_version}</span>}
+        {device.app_version !== kidsRelease.versionName && <Link className={styles.guideLink} href={ROUTES.kidsDownload}>
+          Download Kids {kidsRelease.version}
+        </Link>}
         <button disabled={!active || busy || offline} onClick={() => mutate('sync', {expected_version: device.version})}><RefreshCw size={15} /> Sync device</button></div>
       {current && <p className={styles.caption} role="status">Version {device.version} · {commandLabel(current.status)}
         {current.reason && ' · ' + current.reason}</p>}

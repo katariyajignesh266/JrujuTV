@@ -6,7 +6,7 @@ import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
-import { checkedRelease, fileName, packageName, repository, signerSha256 } from '../src/constants/kidsArtifact.ts';
+import { checkedRelease, mutableReleaseVersion, packageName, repository, signerSha256 } from '../src/constants/kidsArtifact.ts';
 
 const manifest = new URL('../src/constants/kidsArtifact.json', import.meta.url);
 const mime = 'application/vnd.android.package-archive';
@@ -50,7 +50,7 @@ async function inspect(file) {
 }
 
 export function validateHosting(meta, release) {
-  const asset = meta.assets?.find(item => item.name === fileName);
+  const asset = meta.assets?.find(item => item.name === release.fileName);
   check(meta.tag_name === 'v' + release.version && meta.draft === false && meta.prerelease === !release.stable &&
     meta.immutable === release.immutable && asset?.state === 'uploaded' && asset.content_type === mime &&
     asset.browser_download_url === release.apkUrl && asset.size === release.sizeBytes &&
@@ -85,7 +85,7 @@ async function main([action, file, flag, extra]) {
     const bytes = await publicBytes(current);
     const temp = await mkdtemp(join(tmpdir(), 'jrujukids-'));
     try {
-      const local = join(temp, fileName);
+      const local = join(temp, current.fileName);
       await writeFile(local, bytes, { flag: 'wx' });
       const actual = await inspect(local);
       check(Object.entries(actual).every(([key, value]) => current[key] === value), 'Published APK differs from the pin.');
@@ -100,7 +100,8 @@ async function main([action, file, flag, extra]) {
   'Usage: node scripts/kids-release.mjs check | verify <signed.apk> | prepare <signed.apk> [--managed-tested]');
   const details = await inspect(file);
   const candidate = {
-    ...details, version: details.versionName, stable: true, immutable: true, managedTested: Boolean(flag),
+    ...details, version: details.versionName, stable: true,
+    immutable: details.versionName !== mutableReleaseVersion, managedTested: Boolean(flag),
   };
   const release = checkedRelease(candidate);
   const same = release.versionCode === current.versionCode && release.sha256 === current.sha256;

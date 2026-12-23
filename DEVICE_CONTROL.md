@@ -12,7 +12,7 @@ For a signed-in child, **Device Control** opens `/download`. The page is public 
 
 The **Download for Android** link uses `GET /api/download/kids`. It returns a non-cacheable 302 to the pinned GitHub release. GitHub serves the APK directly. No GitHub token, APK copy on Render or child credentials are needed. Android asks the family to confirm installation. Linking still requires the guardian and the child’s credentials in the companion.
 
-Version 1.0.0 is the existing signed preview, with APK version name 1.0 and code 1. It supports manual pairing. Enhanced screens and QR pairing need 1.1.0 or later. Automatic Enhanced setup and background version checks need 1.2.0 and migration 030. Use the release runbook and the verified metadata generator for `src/constants/kidsArtifact.json`. Do not promote a debug APK or point a provisioning QR at a moving download.
+The signed [JrujuTV Kids 1.2.0 release](https://github.com/katariyajignesh266/JrujuTV/releases/tag/v1.2.0) uses `app-release.apk` (build 3, 9.5 MB). It supports manual and QR pairing. Automatic Enhanced setup and background version checks require migration 030. The dashboard shows the phone’s reported version separately from the available download. Use the release runbook and the verified metadata generator for `src/constants/kidsArtifact.json`. Managed provisioning remains disabled for this release.
 
 ## Install on a staging project
 
