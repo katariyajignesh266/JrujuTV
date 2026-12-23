@@ -7,8 +7,8 @@ $ErrorActionPreference = 'Stop'
 $root = [IO.Path]::GetFullPath((Join-Path $PSScriptRoot '..\..'))
 $private = Join-Path $env:LOCALAPPDATA 'JrujuTV\OnePlus-1.1.0'
 $dist = Join-Path $root 'scratch\oneplus'
-$target = Join-Path $dist 'JrujuTV-Test-1.1.0.apk'
-$metadata = Join-Path $private 'device.json'
+$target = Join-Path $dist 'JrujuTV-Test-1.2.0.apk'
+$metadata = Join-Path $private 'device-1.2.0.json'
 $secretPath = Join-Path $private 'protected.json'
 function Invoke-StageTool {
     param([string]$Program,[string[]]$Parameters)

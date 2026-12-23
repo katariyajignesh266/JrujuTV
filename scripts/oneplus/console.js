@@ -37,7 +37,7 @@ function command(root,label,action,d,extra={},plain=false){
     if(!window.confirm(d.name+' · '+label+'?'))return;
     await call(action,{device:d.id,version:d.version,...extra});
     await refresh();
-    display('notice','વિનંતી સાચવી. ફોનમાં Sync device દબાવો. પછી Refresh કરીને સ્થિતિ જુઓ.');
+    display('notice','વિનંતી સાચવી. નિયમો આપમેળે અપડેટ થશે. Refresh કરીને સ્થિતિ જુઓ.');
   });
   return btn;
 }
@@ -55,8 +55,8 @@ async function refresh(){
     add(section,'p','છેલ્લો સંપર્ક '+time(d.last_seen)+' · '+(d.model||'')+' · Android '+(d.android_version||'—'));
     const cmd=commands[0];
     if(cmd)add(section,'p','Rule '+d.version+' · '+cmd.status+' '+(cmd.reason||''));
-    if(d.state!=='active'){add(section,'p','ફોનમાં Sync device દબાવીને unlink પૂર્ણ કરો.');continue}
-    if(!d.capabilities.gate)add(section,'p','Enhanced બંધ છે. ફોનમાં જરૂરી મંજૂરીઓ સાથે તેને શરૂ કરો અને Sync device દબાવો.');
+    if(d.state!=='active'){add(section,'p','ફોનના જવાબની રાહ જોઈ રહ્યા છીએ.');continue}
+    if(!d.capabilities.gate)add(section,'p','Enhanced બંધ છે. ફોનમાં જરૂરી પરવાનગીઓ તપાસો.');
     for(const r of requests.filter(r=>r.status==='pending')){
       add(section,'p','વિનંતી · '+r.package_name);
       command(section,'૫ મિનિટ આપો','approve',d,{request:r.id});

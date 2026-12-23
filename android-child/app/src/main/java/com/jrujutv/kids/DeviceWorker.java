@@ -53,88 +53,7 @@ public final class DeviceWorker extends Worker {
         synchronized (LOCK) {
             Context c = getApplicationContext();
             try {
-                Vault vault = new Vault(c);
-                if (!vault.data.has("device")) return Result.success();
-                DeviceApi api = new DeviceApi(vault);
-                if (vault.data.optBoolean("recovering")) {
-                    restore(c, vault); // No policy pull can re-enable restrictions during recovery.
-                    api.rpc("recovered", new JSONObject().put("cleanup_verified", true));
-                    finishRecovery(c, vault);
-                    return Result.success();
-                }
-                if (!Notice.show(c)) return pauseCollection(c, vault, api);
-                JSONObject cached = vault.data.optJSONObject("policy");
-                DeviceInventory inventory = new DeviceInventory(c);
-                ZonedDateTime localTime = now(cached);
-                Map<String, Long> seconds = inventory.usageSeconds(localTime);
-                // A worker runs without a network constraint so scheduled restrictions can change offline.
-                int cachedVersion = vault.data.optInt("version", 0);
-                PolicyEngine local = new PolicyEngine(inventory, vault);
-                if (cached != null) {
-                    local.apply(cached, localTime, seconds);
-                    recordLocal(c, vault, local, localTime, seconds);
-                }
-                JSONObject capabilities = inventory.capabilities();
-                boolean enhanced = capabilities.optBoolean("gate");
-                Set<String> encounters = enhanced ? FamilyGate.observed(cachedVersion) : Collections.emptySet();
-                JSONObject body = new JSONObject().put("management_mode", inventory.owner ? "device_owner" : enhanced ? "enhanced" : "standard")
-                    .put("capabilities", capabilities).put("usage_day", localTime.toLocalDate().toString())
-                    .put("app_version", BuildConfig.VERSION_NAME);
-                if (enhanced && cached != null) body.put("gated", new JSONArray(local.gated.keySet()))
-                    .put("gate_version", cachedVersion).put("encountered", new JSONArray(encounters));
-                long sequence = vault.data.optLong("syncSequence") + 1;
-                vault.data.put("syncSequence", sequence); vault.save();
-                body.put("sync_sequence", sequence);
-                JSONArray rows = inventory.rows(seconds);
-                String digest = Vault.encode(java.security.MessageDigest.getInstance("SHA-256")
-                    .digest(rows.toString().getBytes(java.nio.charset.StandardCharsets.UTF_8)));
-                boolean refreshIcons = System.currentTimeMillis() - vault.data.optLong("fullSync") > 86400000L;
-                if (!localDateKey(localTime).equals(vault.data.optString("usageDate")) || !digest.equals(vault.data.optString("inventory")) || refreshIcons) {
-                    if (refreshIcons || rows.length() != vault.data.optInt("appCount", -1)) inventory.addIcons(rows);
-                    body.put("apps", rows);
-                }
-                if (!FirebaseApp.getApps(c).isEmpty()) {
-                    try { body.put("fcm_token", Tasks.await(FirebaseMessaging.getInstance().getToken(), 4, TimeUnit.SECONDS)); }
-                    catch (Exception ignored) { /* A missing token leaves authenticated pull available. */ }
-                }
-                if (!Notice.enabled(c)) return pauseCollection(c, vault, api);
-                if (inventory.usage && (!DeviceInventory.hasUsageAccess(c) || !DeviceInventory.sharing(c, inventory.owner)))
-                    return Result.retry();
-                JSONObject snapshot = api.rpc("sync", body);
-                FamilyGate.delivered(cachedVersion, encounters);
-                int version = snapshot.getInt("version");
-                if (version < vault.data.optInt("version", -1)) throw new IllegalStateException("Older policy ignored.");
-                boolean unlink = snapshot.getBoolean("unlink");
-                JSONObject policy = unlink ? new JSONObject() : snapshot.getJSONObject("policy");
-                String command = snapshot.isNull("command_id") ? null : snapshot.getString("command_id");
-                if (unlink && command == null) throw new IllegalStateException("Unlink confirmation is pending.");
-                if (command != null) acknowledge(api, command, version, "applying", "", new JSONObject(), false, Collections.emptySet());
-                // Persist desired policy first. Android may terminate the process at any point.
-                vault.data.put("policy", policy).put("version", version);
-                if (body.has("apps")) {
-                    vault.data.put("inventory", digest).put("usageDate", localDateKey(localTime)).put("appCount", rows.length());
-                    if (refreshIcons) vault.data.put("fullSync", System.currentTimeMillis());
-                }
-                vault.save();
-                PolicyEngine engine = new PolicyEngine(inventory, vault);
-                ZonedDateTime selectedTime = now(policy);
-                if (!localTime.getZone().equals(selectedTime.getZone())) seconds = inventory.usageSeconds(selectedTime);
-                if (unlink) { vault.data.put("recovering", true); vault.save(); FamilyGate.stop(c); }
-                engine.apply(policy, selectedTime, seconds);
-                if (!unlink) {
-                    recordLocal(c, vault, engine, selectedTime, seconds);
-                    if (enhanced && !inventory.gate())
-                        engine.problem("permission_required", "Enhanced protection stopped on this device.");
-                }
-                if (command != null) acknowledge(api, command, version, engine.status, engine.reason, engine.actual, unlink && engine.status.equals("applied"), engine.gated.keySet());
-                if (unlink && engine.status.equals("applied")) finishRecovery(c, vault);
-                else {
-                    if (engine.status.equals("applied")) vault.data.put("verifiedPolicy", policy);
-                    vault.data.put("lastSync", Instant.now().toString()).put("actual", engine.actual)
-                        .put("status", engine.reason.isEmpty() ? "Synced with your parent." : engine.reason);
-                    vault.save();
-                }
-                return Result.success();
+                return synchronize(c, new Vault(c));
             } catch (Exception e) {
                 try {
                     Vault vault = new Vault(c);
@@ -154,7 +73,97 @@ public final class DeviceWorker extends Worker {
         }
     }
 
-    private Result pauseCollection(Context c, Vault vault, DeviceApi api) throws Exception {
+    // Both WorkManager and the Enhanced service hold LOCK across token rotation,
+    // encrypted writes and the complete policy/receipt exchange.
+    static Result synchronize(Context c, Vault vault) throws Exception {
+        if (!vault.data.has("device")) return Result.success();
+        DeviceApi api = new DeviceApi(vault);
+        if (vault.data.optBoolean("recovering")) {
+            restore(c, vault); // No policy pull can re-enable restrictions during recovery.
+            api.rpc("recovered", new JSONObject().put("cleanup_verified", true));
+            finishRecovery(c, vault);
+            return Result.success();
+        }
+        if (!Notice.show(c)) return pauseCollection(c, vault, api);
+        if (FamilyGate.configured(vault)) vault.data.put("setupMode", "enhanced");
+        JSONObject cached = vault.data.optJSONObject("policy");
+        DeviceInventory inventory = new DeviceInventory(c);
+        ZonedDateTime localTime = now(cached);
+        Map<String, Long> seconds = inventory.usageSeconds(localTime);
+        // A worker runs without a network constraint so scheduled restrictions can change offline.
+        int cachedVersion = vault.data.optInt("version", 0);
+        PolicyEngine local = new PolicyEngine(inventory, vault);
+        if (cached != null) {
+            local.apply(cached, localTime, seconds);
+            recordLocal(c, vault, local, localTime, seconds);
+        }
+        JSONObject capabilities = inventory.capabilities();
+        boolean enhanced = capabilities.optBoolean("gate");
+        Set<String> encounters = enhanced ? FamilyGate.observed(cachedVersion) : Collections.emptySet();
+        JSONObject body = new JSONObject().put("management_mode", inventory.owner ? "device_owner" : enhanced ? "enhanced" : "standard")
+            .put("capabilities", capabilities).put("usage_day", localTime.toLocalDate().toString())
+            .put("app_version", BuildConfig.VERSION_NAME);
+        if (enhanced && cached != null) body.put("gated", new JSONArray(local.gated.keySet()))
+            .put("gate_version", cachedVersion).put("encountered", new JSONArray(encounters));
+        long sequence = vault.data.optLong("syncSequence") + 1;
+        vault.data.put("syncSequence", sequence); vault.save();
+        body.put("sync_sequence", sequence);
+        JSONArray rows = inventory.rows(seconds);
+        String digest = Vault.encode(java.security.MessageDigest.getInstance("SHA-256")
+            .digest(rows.toString().getBytes(java.nio.charset.StandardCharsets.UTF_8)));
+        boolean refreshIcons = System.currentTimeMillis() - vault.data.optLong("fullSync") > 86400000L;
+        if (!localDateKey(localTime).equals(vault.data.optString("usageDate")) || !digest.equals(vault.data.optString("inventory")) || refreshIcons) {
+            if (refreshIcons || rows.length() != vault.data.optInt("appCount", -1)) inventory.addIcons(rows);
+            body.put("apps", rows);
+        }
+        if (!FirebaseApp.getApps(c).isEmpty()) {
+            try { body.put("fcm_token", Tasks.await(FirebaseMessaging.getInstance().getToken(), 4, TimeUnit.SECONDS)); }
+            catch (Exception ignored) { /* A missing token leaves authenticated pull available. */ }
+        }
+        if (!Notice.enabled(c)) return pauseCollection(c, vault, api);
+        if (inventory.usage && (!DeviceInventory.hasUsageAccess(c) || !DeviceInventory.sharing(c, inventory.owner)))
+            return Result.retry();
+        JSONObject snapshot = api.rpc("sync", body);
+        vault.data.put("checkin", snapshot.optBoolean("checkin_supported"));
+        if (!vault.data.has("setupMode") && !snapshot.isNull("setup_mode"))
+            vault.data.put("setupMode", snapshot.getString("setup_mode"));
+        FamilyGate.delivered(cachedVersion, encounters);
+        int version = snapshot.getInt("version");
+        if (version < vault.data.optInt("version", -1)) throw new IllegalStateException("Older policy ignored.");
+        boolean unlink = snapshot.getBoolean("unlink");
+        JSONObject policy = unlink ? new JSONObject() : snapshot.getJSONObject("policy");
+        String command = snapshot.isNull("command_id") ? null : snapshot.getString("command_id");
+        if (unlink && command == null) throw new IllegalStateException("Unlink confirmation is pending.");
+        if (command != null) acknowledge(api, command, version, "applying", "", new JSONObject(), false, Collections.emptySet());
+        // Persist desired policy first. Android may terminate the process at any point.
+        vault.data.put("policy", policy).put("version", version);
+        if (body.has("apps")) {
+            vault.data.put("inventory", digest).put("usageDate", localDateKey(localTime)).put("appCount", rows.length());
+            if (refreshIcons) vault.data.put("fullSync", System.currentTimeMillis());
+        }
+        vault.save();
+        PolicyEngine engine = new PolicyEngine(inventory, vault);
+        ZonedDateTime selectedTime = now(policy);
+        if (!localTime.getZone().equals(selectedTime.getZone())) seconds = inventory.usageSeconds(selectedTime);
+        if (unlink) { vault.data.put("recovering", true); vault.save(); FamilyGate.stop(c); }
+        engine.apply(policy, selectedTime, seconds);
+        if (!unlink) {
+            recordLocal(c, vault, engine, selectedTime, seconds);
+            if (enhanced && !inventory.gate())
+                engine.problem("permission_required", "Enhanced protection stopped on this device.");
+        }
+        if (command != null) acknowledge(api, command, version, engine.status, engine.reason, engine.actual, unlink && engine.status.equals("applied"), engine.gated.keySet());
+        if (unlink && engine.status.equals("applied")) finishRecovery(c, vault);
+        else {
+            if (engine.status.equals("applied")) vault.data.put("verifiedPolicy", policy);
+            vault.data.put("lastSync", Instant.now().toString()).put("actual", engine.actual)
+                .put("status", engine.reason.isEmpty() ? "Synced with your parent." : engine.reason);
+            vault.save();
+        }
+        return Result.success();
+    }
+
+    private static Result pauseCollection(Context c, Vault vault, DeviceApi api) throws Exception {
         FamilyGate.stop(c);
         vault.data.put("status", "App and usage reporting paused. Allow parental-control notifications to resume."); vault.save();
         // Permit the guardian to unlink a device with notifications off. No inventory or
@@ -195,6 +204,7 @@ public final class DeviceWorker extends Worker {
             .put("scheduleActive", new JSONArray(rules.inSchedule)).put("explanations", engine.explanations)
             .put("actual", engine.actual).put("gated", new JSONArray(engine.gated.keySet()));
         vault.save();
+        FamilyGate.boundary(rules.next.toInstant().toEpochMilli());
         long delay = Math.max(10000L, Duration.between(now, rules.next).toMillis());
         WorkManager.getInstance(c).enqueueUniqueWork("device_policy_boundary", ExistingWorkPolicy.REPLACE,
             new OneTimeWorkRequest.Builder(BoundaryWake.class).setInitialDelay(delay, TimeUnit.MILLISECONDS).build());

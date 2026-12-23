@@ -35,7 +35,7 @@ install('android-child/app/build/outputs/apk/androidTest/debug/app-debug-android
 assert.equal(probe('seed').seeded,true);
 console.log('PASS v1 encrypted QA family link created on the offline emulator');
 install('android-child/app/build/outputs/apk/debug/app-debug.apk');
-assert.match(shell('dumpsys','package',pkg), /versionCode=2\s/);
+assert.match(shell('dumpsys','package',pkg), /versionCode=3\s/);
 assert.match(shell('pm','path',fixture),/^package:/);
 // Grant test permissions on this isolated emulator only. Actual permission prompts
 // and the Play services scanner still need physical verification.
@@ -45,4 +45,4 @@ shell('appops','set',pkg,'SYSTEM_ALERT_WINDOW','allow');
 shell('input','keyevent','KEYCODE_WAKEUP');
 shell('wm','dismiss-keyguard');
 assert.deepEqual(probe('verify'),{upgrade:true,encounters:2,recovery:true});
-console.log('PASS v1→v2 identity, credentials, family record, opt-in, screen on launch and already-open fixture, restoration, stale version, withdrawal, recovery, installation continuity');
+console.log('PASS v1→v3 identity, credentials, mode isolation, automatic start, launch and already-open fixture, restoration, stale version, withdrawal, recovery, installation continuity');

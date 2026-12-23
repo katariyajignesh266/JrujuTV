@@ -4,7 +4,7 @@
 
 **Keep your apps, Google accounts, photos and files.** Use your phones only. No reset or computer is needed. Do not clear storage or uninstall the current app to update. A family member must be present and agree to the setup.
 
-The current public preview supports manual pairing. The following QR and Enhanced features require the approved 1.1.0 update and corresponding website. Check the version before you start.
+The current public preview supports manual pairing. Automatic Enhanced setup needs Kids 1.2.0, an updated website and a compatible server. Check the version before you start.
 
 ### For parents
 
@@ -19,14 +19,14 @@ The current public preview supports manual pairing. The following QR and Enhance
 
 1. Open Kids with your parent. Read the privacy notice. Enter your child username and password, then enter the pairing code or tap **Scan pairing QR**. If the scanner is unavailable, type the code. A guardian approves the link. Allow the visible notification, then tap **Link device** again if prompted.
 2. Standard shows the app list to your parent. If you both agree to screen time reports, allow **Usage Access**, return to Kids and choose **Share daily usage with my parent**. This shares daily time per app. Standard reminders leave apps available.
-3. To try Enhanced, review **Display over other apps** in Android Settings. Return to Kids and tap **Start Enhanced protection**. Read the explanation together before agreeing. The app checks which app is open while unlocked and can display a family rule on selected apps. Your parent sees when a restriction screen was reported. You can stop it in the notification or Kids, stop daily sharing or revoke permissions in Settings. If a permission is unavailable, use Standard. After a restart or update, check the status and start Enhanced again if desired.
+3. For an Enhanced invitation, review daily time sharing and restriction reports together. Allow notifications, **Usage Access** and **Display over other apps**. Return from Settings to complete setup. A visible service starts automatically and checks the foreground app locally while unlocked. Rules update in the background. A parent can change rules or unlink the phone. Android still controls permissions and service availability.
 4. A family screen explains the reason and timing. Choose **Request access from my parent** or **Return to Home**. You can also ask in Kids. A request needs internet. Other rules can still apply when one ends.
 5. For family website rules, open the **family browser** in Kids. Other browsers and apps have their own connections. Some sites need cookies or scripts and may not work. Your messages, passwords, private files and browsing content are outside family reporting.
 
 ### Understand the report and recover
 
 - **Requested** means the parent saved a rule. **Policy synchronized** means the phone responded. **Restriction enabled** is the app-level rule reported by the phone. **Restriction encountered** records a reported screen. Only the separate **Android suspension confirmed** status indicates an OS suspension.
-- Notifications, recent apps, split screen, picture-in-picture, background audio and battery restrictions can affect Enhanced. A missing permission, offline phone or older report can make current protection uncertain. Reconnect, open Kids and tap **Sync device**, then **Refresh status**. Do not remove accounts or apps.
+- Notifications, recent apps, split screen, picture-in-picture, background audio and battery restrictions can affect Enhanced. A missing permission, offline phone or older report can make current protection uncertain. You can save changes using the last reported capabilities. Kids fetches them automatically when connected. Android may delay updates while asleep. If you force-stopped Kids, open it once and check permissions. Do not remove accounts or apps.
 - A parent can select **Device settings → Unlink device** and wait for confirmation. Offline, use **Parent recovery** in Kids with the private code. Reconnect to finalize. Renew the same child's sign-in if needed. Keep the recovery code until the parent sees confirmation. If the code is lost, use the authenticated parent dashboard online.
 - Unlinking releases JrujuTV rules. If you later choose **Delete unlinked cloud record**, it removes that historical cloud record only. This separate decision cannot erase the phone.
 
@@ -44,7 +44,7 @@ Once the option is approved and enabled, sign in again as the parent. Choose **F
 
 **ફોન રીસેટ કરવાની, ઍપ કાઢવાની કે Google ખાતું દૂર કરવાની જરૂર નથી.** ફોટા, ફાઇલો અને ઍપ ફોન પર જ રહે છે. કમ્પ્યુટરની જરૂર નથી. હાલની ઍપ ઉપર જ અપડેટ કરો. ઇન્સ્ટોલ ન થાય તો ઍપ કે તેનો ડેટા કાઢશો નહીં.
 
-હાલના જાહેર પ્રિવ્યૂમાં પેરિંગ કોડ હાથેથી લખી શકાય છે. QR પેરિંગ અને Enhanced માટે મંજૂર થયેલું 1.1.0 અપડેટ અને નવી વેબસાઇટ જરૂરી છે.
+હાલના જાહેર પ્રિવ્યૂમાં પેરિંગ કોડ હાથેથી લખી શકાય છે. આપમેળે Enhanced સેટઅપ માટે Kids 1.2.0, અપડેટ કરેલી વેબસાઇટ અને સુસંગત સર્વર જરૂરી છે.
 
 ### વાલી માટે
 
@@ -58,14 +58,14 @@ Once the option is approved and enabled, sign in again as the parent. Choose **F
 
 1. વાલી સાથે Kids ખોલો. બાળકનું યુઝરનેમ, પાસવર્ડ અને પેરિંગ કોડ નાખો અથવા **Scan pairing QR** દબાવો. સ્કૅન ન થાય તો કોડ લખો. વાલીની મંજૂરીથી સૂચના ચાલુ કરી **Link device** દબાવો.
 2. Standard માં વાલીને ઍપની યાદી દેખાય છે. રોજનો વપરાશ શેર કરવા બંને સંમત હો તો **Usage Access** આપો અને Kids માં **Share daily usage with my parent** પસંદ કરો. Standard માં યાદ અપાવતી સૂચના આવે છે, ઍપ બંધ થતી નથી.
-3. Enhanced માટે **Display over other apps** ની પરવાનગી સમજો. મંજૂરી આપ્યા પછી Kids માં **Start Enhanced protection** પસંદ કરો. ફોન ખુલ્લો હોય ત્યારે કઈ ઍપ વપરાય છે તે ફોનમાં તપાસાય છે. પસંદ કરેલી ઍપ પર પરિવારની સ્ક્રીન દેખાય તેનો રિપોર્ટ વાલીને મળે છે. નોટિફિકેશન અથવા Kids માંથી Enhanced બંધ કરી શકાય છે. Settings માંથી પરવાનગી પાછી લઈ શકાય છે. પરવાનગી ન મળે તો Standard ચાલુ રાખો. ફોન ફરી ચાલુ થાય કે અપડેટ થાય પછી સ્થિતિ તપાસો.
+3. Enhanced પેરિંગમાં વાલી સાથે રોજનો વપરાશ અને પ્રતિબંધના રિપોર્ટ વિશે વાંચો. Notifications, **Usage Access** અને **Display over other apps** ની પરવાનગી આપો. Settings માંથી પાછા આવતાં સુરક્ષા આપમેળે શરૂ થાય છે. સૂચના દેખાય છે અને ફોન અનલૉક હોય ત્યારે ખુલ્લી ઍપનું નામ ફોન પર તપાસાય છે. વાલી નિયમ બદલી શકે છે અથવા ફોન અનલિંક કરી શકે છે. પરવાનગી અને સેવા પર Android નું નિયંત્રણ રહે છે.
 4. સ્ક્રીન પર કારણ અને સમય જુઓ. **પેરેન્ટની મંજૂરી માગો** અથવા **હોમ સ્ક્રીન પર જાઓ** પસંદ કરો. વિનંતી મોકલવા ઇન્ટરનેટ જરૂરી છે. વેબસાઇટના નિયમો ફક્ત Kids ના પરિવાર બ્રાઉઝરમાં લાગુ પડે છે. મેસેજ, પાસવર્ડ, ખાનગી ફાઇલો કે વેબપેજની સામગ્રી વાલીને મોકલાતી નથી.
 
 ### સ્થિતિ અને રિકવરી
 
 **Requested** એટલે વિનંતી સાચવાઈ. **Policy synchronized** એટલે ફોનનો જવાબ મળ્યો. **Restriction enabled** એટલે ઍપની સ્ક્રીન માટે નિયમ ચાલુ છે. **Restriction encountered** એટલે સ્ક્રીન દેખાયાનો રિપોર્ટ મળ્યો. ફક્ત **Android suspension confirmed** એટલે Android એ ઍપ સ્થગિત કરી હોવાની પુષ્ટિ મળી. બે ઍપ એકસાથે ખુલ્લી હોય, નાની વિન્ડોમાં વીડિયો ચાલે કે બૅટરી બચાવવાનો વિકલ્પ ચાલુ હોય ત્યારે Enhanced મર્યાદિત રહી શકે છે.
 
-ઇન્ટરનેટ જોડીને **Sync device** અને પછી **Refresh status** દબાવો. લિંક દૂર કરવા વાલી **Device settings → Unlink device** પસંદ કરે. ઇન્ટરનેટ ન હોય તો Kids માં **Parent recovery** અને સાચવેલો કોડ વાપરો. પછી ઇન્ટરનેટ જોડો. પુષ્ટિ મળે ત્યાં સુધી કોડ સાચવો. કોડ ખોવાઈ જાય તો ઑનલાઇન વાલીના ખાતામાંથી અનલિંક કરો. ફોનનો ડેટા ભૂંસાતો નથી. અનલિંક પછી ક્લાઉડ રેકોર્ડ અલગથી કાઢશો તો ફક્ત JrujuTV પરનો અગાઉનો રેકોર્ડ દૂર થશે.
+ફોનનું ઇન્ટરનેટ બંધ હોય તો પણ વાલી ઉપલબ્ધ નિયમો સાચવી શકે છે. ફરી ઇન્ટરનેટ જોડાય ત્યારે નિયમો આપમેળે અપડેટ થશે. Android માં Force stop કર્યું હોય તો Kids એક વખત ખોલીને પરવાનગીઓ તપાસો. લિંક દૂર કરવા વાલી **Device settings → Unlink device** પસંદ કરે. ઇન્ટરનેટ ન હોય તો Kids માં **Parent recovery** અને સાચવેલો કોડ વાપરો. પછી ઇન્ટરનેટ જોડો. પુષ્ટિ મળે ત્યાં સુધી કોડ સાચવો. કોડ ખોવાઈ જાય તો ઑનલાઇન વાલીના ખાતામાંથી અનલિંક કરો. ફોનનો ડેટા ભૂંસાતો નથી. અનલિંક પછી ક્લાઉડ રેકોર્ડ અલગથી કાઢશો તો ફક્ત JrujuTV પરનો અગાઉનો રેકોર્ડ દૂર થશે.
 
 ## વૈકલ્પિક નવો અને ખાલી ફોન
 

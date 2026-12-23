@@ -3,10 +3,10 @@ param([Parameter(Mandatory)][string]$project,[Parameter(Mandatory)][string]$Addr
 $ErrorActionPreference='Stop'
 $private = Join-Path $env:LOCALAPPDATA 'JrujuTV\OnePlus-1.1.0'
 if ((Split-Path -Parent $project) -ne $private -or (Split-Path -Leaf $project) -notmatch '^build-[a-f0-9]{32}$') { throw 'Expected a local staging build.' }
-$metadata = Join-Path $private 'device.json'
+$metadata = Join-Path $private 'device-1.2.0.json'
 $server = Join-Path $private "server-$Address"
 $dist = Join-Path $PSScriptRoot '..\..\scratch\oneplus'
-$target = Join-Path $dist 'JrujuTV-Test-1.1.0.apk'
+$target = Join-Path $dist 'JrujuTV-Test-1.2.0.apk'
 $tools = Join-Path $env:LOCALAPPDATA 'Android\Sdk\build-tools\36.0.0'
 if ($env:ANDROID_HOME) { $tools=Join-Path $env:ANDROID_HOME 'build-tools\36.0.0' }
 $apksigner=Join-Path $tools 'apksigner.bat'
@@ -29,7 +29,7 @@ $prod=(Get-Content -LiteralPath 'src/constants/kidsArtifact.json' -Raw | Convert
 $verified=& $apksigner verify --min-sdk-version 28 --verbose --print-certs $apk
 if ($LASTEXITCODE -ne 0 -or !($verified -match "Signer #1 certificate SHA-256 digest: $expected") -or $expected -eq $prod -or !($verified -match 'Verified using v3 scheme .*true') -or !($verified -match 'Number of signers: 1$')) {throw 'The test signer did not verify.'}
 $badging=& (Join-Path $tools 'aapt.exe') dump badging $apk
-if ($LASTEXITCODE -ne 0 -or !($badging -match "^package: name='com\.jrujutv\.kids\.staging' versionCode='2' versionName='1\.1\.0'") -or ($badging -match 'application-debuggable|testOnly|BIND_DEVICE_ADMIN')) {throw 'The staging package is invalid.'}
+if ($LASTEXITCODE -ne 0 -or !($badging -match "^package: name='com\.jrujutv\.kids\.staging' versionCode='3' versionName='1\.2\.0'") -or ($badging -match 'application-debuggable|testOnly|BIND_DEVICE_ADMIN')) {throw 'The staging package is invalid.'}
 $xml=& (Join-Path $tools 'aapt.exe') dump xmltree $apk AndroidManifest.xml
 if ($LASTEXITCODE -ne 0 -or !($xml -match 'networkSecurityConfig') -or ($xml -match 'onrender|BIND_DEVICE_ADMIN|GuardianAdmin|PushService|FirebaseInitProvider|ProvisionActivity|WatchActivity')) {throw 'Unexpected staging component.'}
 $sha=(Get-FileHash -LiteralPath $apk -Algorithm SHA256).Hash.ToLowerInvariant()
@@ -40,7 +40,7 @@ if (Test-Path -LiteralPath $metadata) {
 }
 [void][IO.Directory]::CreateDirectory($dist)
 Copy-Item -LiteralPath $apk -Destination $target
-[IO.File]::WriteAllText("$target.sha256","$sha  JrujuTV-Test-1.1.0.apk"+[Environment]::NewLine)
+[IO.File]::WriteAllText("$target.sha256","$sha  JrujuTV-Test-1.2.0.apk"+[Environment]::NewLine)
 [IO.File]::WriteAllText($metadata,($details | ConvertTo-Json))
 "Verified signed staging build. SHA-256 $sha"
 "Signer SHA-256 $expected"

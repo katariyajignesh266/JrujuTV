@@ -33,6 +33,7 @@ export async function createDeviceTestDatabase({ testUpgrade = false } = {}) {
       console.log('PASS device_upgrade');
     }
     await db.exec(upgrade);
+    await db.exec(await readFile('supabase/migrations/030_enhanced_auto_sync.sql', 'utf8'));
     return db;
   } catch (error) {
     await db.close();
@@ -43,10 +44,15 @@ export async function createDeviceTestDatabase({ testUpgrade = false } = {}) {
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   const db = await createDeviceTestDatabase({ testUpgrade: true });
   try {
-    for (const name of ['device_control', 'device_notifications', 'family_protection']) {
+    for (const name of ['device_control', 'device_notifications', 'family_protection', 'enhanced_auto_sync']) {
       await db.exec(await readFile('supabase/tests/' + name + '.sql', 'utf8'));
       console.log('PASS', name);
     }
+    const schedule = await readFile('supabase/device_dispatch_schedule.sql', 'utf8');
+    const [setup, assertions] = (await readFile('supabase/tests/device_dispatch.sql', 'utf8')).split('-- INSTALL SCHEDULE HERE');
+    if (!assertions) throw new Error('Missing dispatch fixture marker');
+    await db.exec(setup + schedule + schedule + assertions);
+    console.log('PASS device_dispatch');
   } finally {
     await db.close();
   }

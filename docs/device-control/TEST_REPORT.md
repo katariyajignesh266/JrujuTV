@@ -1,5 +1,19 @@
 # Family Protection verification report
 
+## 23 December 2026 · Enhanced 1.2.0 (code 3)
+
+Local checks used synthetic accounts, a disposable Android 17 emulator and a local database. The website still points at the existing preview. The staging APK has a separate package, test key and private test endpoint. It cannot update a family installation.
+
+- `node scripts/test-device-db.mjs` passed six suites. A phone with five-day-old contact can receive queued rules. An authenticated version check leaves the pending command and contact timestamp unchanged. A subsequent sync returns the policy and updates contact. The dispatch test uses simulated Vault, pg_net and cron, including a transport failure.
+- `node scripts/test-device-dashboard.mjs` passed in Chrome. The fixture checks the guardian's Standard and Enhanced choices and permits restrictions using an older Enhanced report. TypeScript and scoped ESLint passed.
+- Android unit tests, debug, AndroidTest, fixture, unsigned release builds and release lint passed. Lint reported the existing JavaScript warning in WatchActivity. The safety, transport and release scripts passed 12 tests.
+- `node scripts/test-device-personal.mjs` passed on a fresh offline JrujuPolicyTests AVD. The v1 to v3 update kept the encrypted installation, credentials and link. Ordinary permissions did not activate Standard as Enhanced. The test verified automatic Enhanced startup, restrictions on launch and on an open app, permission withdrawal, local recovery and cleanup.
+- The OnePlus staging fixture used a signed test build, a private HTTPS backend and a separate OnePlusStageTest AVD. Across two runs the open fixture gained its restriction screen in 3.1 and 7.7 seconds and lost it in 1.5 and 9.3 seconds. Kids stayed in the background, without FCM or manual sync. The final run also received a combined Study, Bedtime, limit, domain and focus policy and showed the scheduled restriction in 11.7 seconds. Guardian unlink removed it. These are local observations. That combined test verifies the receipt and scheduled screen, without separately exercising browser navigation or reaching a daily limit on hardware.
+
+Physical OnePlus behavior, multi-day standby, real Firebase delivery, production signing and hosted deployment remain unverified. The earlier results below describe the prior release.
+
+## Previous test cycle
+
 16 December 2026 · Local checkout · Android candidate 1.1.0 (code 2) · Public preview 1.0.0 (code 1)
 
 **IMPLEMENTED AND VERIFIED** covers only the local checks below. **BLOCKED** applies to production promotion. No hosted project, physical phone or real family was used for these tests.
@@ -62,7 +76,7 @@ Start with an authorized **OnePlus CPH2381 running Android 14** using synthetic 
 | Standard then Enhanced | Test guardian consent and child sign-in, manual code, Play services scanner, wrong/replayed/expired/revoked invitations, pairing retry, second device, notification refusal, Usage Access denied and overlay unavailable. Expect honest capability reports. Check operation with no management role. |
 | Target apps | Exercise eligible Instagram, YouTube, Chrome and a game. Test manual restrict/allow, rapid restrict/allow/restrict, already open, Home launch, notification launch, recents, split screen, picture-in-picture, ongoing sound and protected windows. Record any missed screen, bypass and delay. Check Settings, emergency affordances and Home stay available without making an emergency call. |
 | Time and requests | Record daily expiry, selected zone, midnight, overlap, study, overnight bedtime, temporary restriction, child request, approval, refusal, early revocation and expiry. Check the visible reason and compare real display and report times. |
-| Connectivity and lifecycle | Observe saved local rules offline, reconnect, locked screen, reboot, process stop, battery saver, OEM power management, notification/overlay/usage withdrawal, permission-loss alert and explicit Enhanced restart. Check delayed changes and FCM token renewal. |
+| Connectivity and lifecycle | Observe saved local rules offline, reconnect, locked screen, reboot, process stop, battery saver, OEM power management, notification/overlay/usage withdrawal, permission-loss alert and automatic Enhanced restart when Android permits. Check delayed changes and FCM token renewal. |
 | Website rules | Check HTTPS, exact and subdomain matches, internationalized domains, redirects, blocked external schemes, allowlist and browser limitations. Verify other browsers remain outside personal filtering. Test supported managed Chrome separately. |
 | Recovery | Use only a disposable link. Test wrong code, pending offline recovery, interrupted server confirmation, reconnect, authorized unlink and retained data. Keep cloud deletion separate. Confirm existing managed rules are released without clearing other administrator state. |
 | Optional Setup Wizard | Only compatible new, empty dedicated hardware after distribution review. Check actual QR, download integrity, approval, expiry, interruption, retry, cancellation and authority readback. Use automated negative tests for invalid APKs. Stop at any reset prompt. Never try on a configured personal phone. |

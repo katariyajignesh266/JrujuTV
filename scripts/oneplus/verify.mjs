@@ -65,7 +65,7 @@ export async function exercise({origin,challenge,port,cert,request}){
     await call('wipe',{},403);
     console.log('PASS Gujarati parent console, synthetic sign-in, refresh, invitation, QR display and one-use link');
     const pkg='com.instagram.android';
-    const sync={sync_sequence:1,management_mode:'enhanced',capabilities:{suspend:false,gate:true,notifications:true,usage:true,overlay:true,admin:false,background:true,kiosk:true,schedules:true,filtered_browser:true,profile_owner:false,web:false},app_version:'1.1.0',apps:[{package_name:pkg,label:'Synthetic app',system:false,suspended:false,blockable:true,usage_seconds:60}],gate_version:0,gated:[]};
+    const sync={sync_sequence:1,management_mode:'enhanced',capabilities:{suspend:false,gate:true,notifications:true,usage:true,overlay:true,admin:false,background:true,kiosk:true,schedules:true,filtered_browser:true,profile_owner:false,web:false},app_version:'1.2.0',apps:[{package_name:pkg,label:'Synthetic app',system:false,suspended:false,blockable:true,usage_seconds:60}],gate_version:0,gated:[]};
     await call('sync',sync);
     await page.click('#refresh');
     await page.waitForFunction(()=>document.querySelector('#phones')?.innerText.includes('Synthetic app'));
@@ -88,6 +88,6 @@ export async function exercise({origin,challenge,port,cert,request}){
     assert.equal(ending.unlink,true);
     await call('ack',{...receipt,command_id:ending.command_id,version:ending.version,gate_version:ending.version,gated:[],cleanup_verified:true});
     assert.equal((await control({action:'devices'})).devices[0].state,'revoked');
-    console.log('PASS staged migration 029, simulated Enhanced report, restrict, encounter, allow and confirmed test unlink');
+    console.log('PASS staged migration 030, simulated Enhanced report, restrict, encounter, allow and confirmed test unlink');
   } finally { await browser.close() }
 }

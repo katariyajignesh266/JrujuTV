@@ -16,7 +16,7 @@ const emulator = process.argv[2] === 'Emulator';
 const check = process.argv[2] === 'Check' || emulator;
 assert.ok(check || process.argv[2] === 'Start');
 const home = join(process.env.LOCALAPPDATA,'JrujuTV','OnePlus-1.1.0');
-const meta = JSON.parse(readFileSync(join(home,'device.json'),'utf8'));
+const meta = JSON.parse(readFileSync(join(home,'device-1.2.0.json'),'utf8'));
 assert.match(meta.ip,/^(?:10|192\.168|172\.(?:1[6-9]|2\d|3[01]))\.[0-9.]+$/);
 const addr = check && !emulator ? '127.0.0.1' : meta.ip;
 const port = 48631;
@@ -58,7 +58,10 @@ async function openLocal() {
     await fresh.waitReady;
     await fresh.close();
   }
-  return new PGlite(path,pg);
+  const stored=new PGlite(path,pg);
+  const schema=await stored.query("select 1 from information_schema.columns where table_schema='device_control' and table_name='devices' and column_name='setup_mode'");
+  if(!schema.rows.length) await stored.exec('begin;\n'+readFileSync('supabase/migrations/030_enhanced_auto_sync.sql','utf8')+'\ncommit;');
+  return stored;
 }
 if(check && !existsSync(join(path,'PG_VERSION'))){
   const initial=await openLocal();
@@ -85,7 +88,7 @@ async function control(b) {
   if(b.action==='devices') return guardian('devices');
   if(b.action==='pair'){
     permitted(b.consent===true);
-    const invitation=await guardian('pair');
+    const invitation=await guardian('pair',null,{mode:'enhanced'});
     const password=String(randomInt(1000000000,10000000000));
     pairLogin={password,until:Date.parse(invitation.expires_at)};
     const qr=renderToStaticMarkup(createElement(QRCodeSVG,{xmlns:'http://www.w3.org/2000/svg',value:'JRUJUTV:PAIR:1:'+invitation.code,size:186,marginSize:4}));
@@ -142,7 +145,7 @@ async function phone(req,b) {
   permitted(req.url==='/rest/v1/rpc/dc_device');
   const bearer=req.headers.authorization;
   permitted(bearer?.startsWith('Bearer ') && activeAccess.get(bearer.slice(7))>Date.now(),401);
-  permitted(['redeem','resume','sync','ack','request','recovered'].includes(b.p_action));
+  permitted(['redeem','resume','checkin','sync','ack','request','recovered'].includes(b.p_action));
   permitted(!b.p_body?.mode && !b.p_body?.fcm_token && !b.p_body?.capabilities?.suspend && b.p_body?.management_mode!=='device_owner');
   const out=await rpc(false,b.p_action,b.p_device??null,b.p_secret??null,b.p_body);
   if(b.p_action==='redeem') pairLogin=null;
@@ -221,14 +224,14 @@ if(check){
   try {
     if(emulator){
       const {exerciseAndroid}=await import('./emulator.mjs');
-      await exerciseAndroid(control);
+      await exerciseAndroid(control, (device,body)=>guardian('policy',device,body));
     } else {
       const {exercise}=await import('./verify.mjs');
       await exercise({origin,challenge,port:api.address().port,cert,request});
     }
   } finally { await close() }
 } else {
-  console.log('JrujuTV Test 1.1.0 | private local server | Ctrl+C to stop');
+  console.log('JrujuTV Test 1.2.0 | private local server | Ctrl+C to stop');
   console.log('Open '+origin+' on this computer. Enter this temporary console PIN: '+challenge);
   console.log('Only use a trusted private Wi-Fi network. Automatic stop after two hours.');
   let done=false;

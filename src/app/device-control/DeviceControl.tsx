@@ -121,12 +121,10 @@ function ChildDevices({ child, offline }: { child: Child; offline: boolean }) {
     const client = createClient();
     let pending: ReturnType<typeof setTimeout>;
     let subscribed = false;
-    let dirty = false;
     const update = () => {
-      dirty = true;
       if (document.hidden) return;
       clearTimeout(pending);
-      pending = setTimeout(() => { dirty = false; refreshAll(); }, 220);
+      pending = setTimeout(refreshAll, 220);
     };
     const channel = client.channel('device-dashboard-' + child.id).on('postgres_changes', {
       event: '*', schema: 'public', table: 'device_control_updates', filter: 'child_id=eq.' + child.id,
@@ -134,10 +132,15 @@ function ChildDevices({ child, offline }: { child: Child; offline: boolean }) {
       subscribed = status === 'SUBSCRIBED';
       if (subscribed) update();
     });
-    const visible = () => { if (!document.hidden && (dirty || !subscribed)) update(); };
+    const visible = () => { if (!document.hidden) update(); };
     document.addEventListener('visibilitychange', visible);
     window.addEventListener('online', update);
-    const fallback = setInterval(() => { if (!subscribed && !document.hidden) update(); }, 60_000);
+    // A subscription can stay connected even if an invalidation is missed.
+    let minutes = 0;
+    const fallback = setInterval(() => {
+      minutes++;
+      if (!document.hidden && (!subscribed || minutes % 5 === 0)) update();
+    }, 60_000);
     return () => {
       clearInterval(fallback); clearTimeout(pending);
       document.removeEventListener('visibilitychange', visible);
@@ -159,7 +162,7 @@ function ChildDevices({ child, offline }: { child: Child; offline: boolean }) {
     {error && <ReadError message={error} retry={refreshAll} />}
     {!data && !error && <Skeleton />}
     {data && !device && <div className={styles.empty}><Smartphone size={32} /><h2>Link {child.display_name}’s first device</h2>
-      <p>Choose Link device to start. Keep your phone’s apps, accounts and files. You can add Enhanced protection after pairing on compatible phones.</p><button onClick={refreshAll}>Check for a new device</button></div>}
+      <p>Choose Link device and select a protection mode. Keep your phone’s apps, accounts and files.</p><button onClick={refreshAll}>Check for a new device</button></div>}
     {device && <DeviceView key={device.id} childId={child.id} deviceId={device.id} revision={revision} refreshAll={refreshAll} offline={offline} />}
     {pairing && <PairDevice child={child} close={id => { if (id) setSelectedId(id); setPairing(false); refreshAll(); }} />}
   </>;
@@ -184,6 +187,19 @@ function DeviceView({ childId, deviceId, revision, refreshAll, offline }: {
   const [message, setMessage] = useState('');
   const [failure, setFailure] = useState('');
   const [now, setNow] = useState(Date.now);
+  const latest = data?.commands.find(command => command.version === data.device.version);
+  const awaitingReceipt = latest && ['pending', 'dispatched', 'applying', 'offline'].includes(latest.status);
+  useEffect(() => {
+    if (!awaitingReceipt || offline) return;
+    // A subscribed Realtime channel can still miss a receipt on reconnect.
+    // Re-read only this device, without creating another policy version.
+    let attempts = 0;
+    const timer = setInterval(() => {
+      if (!document.hidden) void refresh();
+      if (++attempts >= 12) clearInterval(timer);
+    }, 5000);
+    return () => clearInterval(timer);
+  }, [awaitingReceipt, latest?.version, offline, refresh]);
   useEffect(() => {
     const timer = setInterval(() => setNow(Date.now()), 60_000);
     return () => clearInterval(timer);
@@ -210,7 +226,7 @@ function DeviceView({ childId, deviceId, revision, refreshAll, offline }: {
   const lastSeen = when(device.last_seen);
   const { managed, enhanced, paused, currentGate, label } = protection(device);
   const caps = device.capabilities;
-  const current = data.commands.find(command => command.version === device.version);
+  const current = latest;
   const pending = data.requests.filter(r => r.status === 'pending').length;
   const disabled: Partial<Record<Section, string>> = {
     'Website restrictions': !caps.web && !caps.filtered_browser && policy.web.mode === 'blocklist' && !policy.web.domains.length
@@ -225,7 +241,7 @@ function DeviceView({ childId, deviceId, revision, refreshAll, offline }: {
     <section className={styles.summary} aria-label="Device information">
       <div className={styles.deviceTitle}><span className={styles.largeIcon}><Smartphone size={28} /></span><div><h2>{device.name}</h2>
         <p>{[device.manufacturer, device.model, device.android_version && 'Android ' + device.android_version].filter(Boolean).join(' · ')}</p></div>
-        <span className={styles.pill} data-live={Boolean(active && recent)}>{active ? (recent ? 'Recently connected' : 'Offline / last known') : device.state}</span></div>
+        <span className={styles.pill} data-live={Boolean(active && recent)}>{active ? (recent ? 'Recently connected' : 'Linked · awaiting contact') : device.state}</span></div>
       <dl className={styles.metrics}>
         <div><dt>Protection</dt><dd>{label}</dd></div>
         <div><dt>Visible apps</dt><dd>{device.inventory_at ? apps.length : '—'}</dd></div>
@@ -239,9 +255,9 @@ function DeviceView({ childId, deviceId, revision, refreshAll, offline }: {
         <button disabled={!active || busy || offline} onClick={() => mutate('sync', {expected_version: device.version})}><RefreshCw size={15} /> Sync device</button></div>
       {current && <p className={styles.caption} role="status">Version {device.version} · {commandLabel(current.status)}
         {current.reason && ' · ' + current.reason}</p>}
-      {active && paused && <p role="alert" className={styles.notice}>Protection reporting paused. Allow parental-control notifications in JrujuTV Kids and sync. Previous Android suspensions may remain in place.</p>}
+      {active && paused && <p role="alert" className={styles.notice}>Protection reporting paused. Allow parental-control notifications for JrujuTV Kids. Previous Android suspensions may remain in place.</p>}
       {active && enhanced && <p className={styles.caption}>Enhanced Family Protection uses a revocable app screen. Split screen, battery settings and some launches can bypass it.</p>}
-      {active && !recent && <p className={styles.caption}>Showing the last device report. Open JrujuTV Kids and sync when connected to check current protection.</p>}
+      {active && !recent && <p className={styles.caption}>Showing the last device report. You can still save supported changes. They will sync automatically when the phone reconnects.</p>}
       {active && pending > 0 && <button className={styles.review} onClick={() => setSection('Activity report')}>Review access requests ({pending}) <ArrowRight size={16} /></button>}
     </section>
     <nav className={styles.sections} aria-label="Device actions">{sections.map(([name, Icon]) => {

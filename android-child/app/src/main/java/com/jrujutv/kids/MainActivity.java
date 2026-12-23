@@ -24,6 +24,15 @@ public final class MainActivity extends Activity {
     private boolean working;
     private boolean pairingVisible;
     private boolean manualPairing;
+    private boolean visible;
+    private final Runnable updateStatus = () -> {
+        if (visible && !working) render();
+    };
+    private final android.content.SharedPreferences.OnSharedPreferenceChangeListener changes = (prefs, key) -> {
+        // A sync writes several generations. Render the completed report once.
+        page.removeCallbacks(updateStatus);
+        page.postDelayed(updateStatus, 450);
+    };
     private boolean gujarati() { return "gu".equals(Locale.getDefault().getLanguage()); }
     private String t(String en, String gu) { return gujarati() ? gu : en; }
     private interface Action { String run(Vault vault, DeviceApi api) throws Exception; }
@@ -44,7 +53,15 @@ public final class MainActivity extends Activity {
     }
     @Override protected void onResume() {
         super.onResume();
+        visible = true;
+        getSharedPreferences("enrollment", MODE_PRIVATE).registerOnSharedPreferenceChangeListener(changes);
         if (!working && page != null && message != null) refreshIfLinked();
+    }
+    @Override protected void onPause() {
+        visible = false;
+        getSharedPreferences("enrollment", MODE_PRIVATE).unregisterOnSharedPreferenceChangeListener(changes);
+        page.removeCallbacks(updateStatus);
+        super.onPause();
     }
     private int dp(int n) { return Math.round(n * getResources().getDisplayMetrics().density); }
     private TextView text(String value, int size) {
@@ -131,8 +148,8 @@ public final class MainActivity extends Activity {
                 text("Android already manages this dedicated device. Linking allows suspension of eligible apps and supported Chrome rules. Unlinking removes our rules but Android ownership remains.", 16);
             } else {
                 text("Enhanced Family Protection", 21);
-                text(t("After linking, choose whether to share daily usage and start visible app restriction screens. You can stop them at any time.",
-                    "લિંક થયા પછી રોજનો વપરાશ શેર કરવો અને પસંદ કરેલી ઍપ પર નિયંત્રણ સ્ક્રીન ચાલુ કરવી કે નહીં તે તમે નક્કી કરો. ગમે ત્યારે બંધ કરી શકો છો."), 16);
+                text(t("When your guardian chooses Enhanced, visible protection starts automatically after setup and Android permissions. It checks foreground app names locally while unlocked, shows family rules, and shares daily app times and restriction encounters. It uses battery and resumes after restarts when Android allows.",
+                    "વાલી Enhanced પસંદ કરે ત્યારે સેટઅપ અને Androidની પરવાનગી પછી સુરક્ષા આપમેળે શરૂ થાય છે. ફોન અનલૉક હોય ત્યારે ખુલ્લી ઍપનું નામ ફોન પર તપાસાય છે. વાલીને રોજનો વપરાશ અને પ્રતિબંધ દેખાયાની માહિતી મળે છે. આ સેવા બૅટરી વાપરે છે અને Android પરવાનગી આપે ત્યારે રીસ્ટાર્ટ પછી ફરી ચાલુ થાય છે."), 16);
                 text("Standard Family Protection", 21);
                 text(t("Link for visible apps, reminders and optional usage reporting. No app suspension. Android management is optional and only for new, dedicated devices.",
                     "ઍપની યાદી, યાદ અપાવતી સૂચનાઓ અને વૈકલ્પિક વપરાશ રિપોર્ટ મેળવો. આ મોડમાં ઍપ બંધ થતી નથી."), 16);
@@ -169,6 +186,8 @@ public final class MainActivity extends Activity {
         EditText name = field("Device name", false);
         name.setText(Build.MODEL);
         text("Notifications keep family monitoring visible. If prompted, allow the notification and tap Link device again.", 14);
+        if (!managed) text(t("An Enhanced invitation includes automatic app restriction screens, daily usage sharing and a visible notification. Review this together. Android permissions can be revoked in Settings.",
+            "Enhanced માટે આપમેળે પ્રતિબંધ, રોજનો વપરાશ શેર કરવો અને દેખાતી સૂચના સામેલ છે. સાથે વાંચીને મંજૂરી આપો. Android Settings માંથી પરવાનગીઓ પાછી લઈ શકાય છે."), 14);
         CheckBox consent = new CheckBox(this); consent.setText(R.string.guardian_consent); page.addView(consent);
         button("Link device", () -> {
             String child = username.getText().toString().trim(), password = pin.getText().toString();
@@ -182,7 +201,8 @@ public final class MainActivity extends Activity {
             run((current, api) -> {
                 try { api.enroll(child, password, pairing, deviceName, invited); }
                 catch (Exception e) { Notice.cancel(this); throw e; }
-                getSharedPreferences("family_choices", MODE_PRIVATE).edit().putBoolean("usage", false).apply();
+                getSharedPreferences("family_choices", MODE_PRIVATE).edit()
+                    .putBoolean("usage", !managed && FamilyGate.configured(current)).apply();
                 DeviceWorker.register(this); return "Device linked. The first synchronization has been queued.";
             });
         });
@@ -191,16 +211,20 @@ public final class MainActivity extends Activity {
         if (Build.VERSION.SDK_INT >= 33 && checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS) != android.content.pm.PackageManager.PERMISSION_GRANTED) {
             requestPermissions(new String[]{android.Manifest.permission.POST_NOTIFICATIONS}, 1);
         } else open(new Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE, getPackageName()));
-        feedback("Allow the visible parental-control notice, then select Link device or Sync again.");
+        feedback("Allow the visible parental-control notice to continue.");
     }
     private void linked(Vault vault) throws Exception {
         boolean recovering = vault.data.optBoolean("recovering");
+        boolean requested = !owner() && FamilyGate.configured(vault);
+        boolean starting = visible && requested && FamilyGate.startIfAllowed(this, vault);
         boolean enhanced = FamilyGate.ready(this);
         text(recovering ? "Recovery in progress" : t("3 of 3 · Family device linked", "૩ / ૩ · ફોન લિંક થયો"), 21);
-        text(owner() ? "Fully Managed Protection" : enhanced ? "Enhanced Family Protection" : "Standard Family Protection", 20);
+        text(owner() ? "Fully Managed Protection" : requested ? "Enhanced Family Protection" : "Standard Family Protection", 20);
         text(owner() ? "Android can suspend eligible apps. Unlinking clears family rules but does not remove Android ownership."
             : enhanced ? "App restriction screens are on. Android does not suspend apps in this mode."
-            : "Reminders only. App restriction screens are off. Start Enhanced again after a restart or update.", 15);
+            : starting ? "Starting protection…"
+            : requested ? "Protection is waiting. Check the permissions and background settings below."
+            : "Reminders only. App restriction screens are off.", 15);
         text(vault.data.optString("status", "Waiting for first sync"), 16);
         android.net.ConnectivityManager networks = getSystemService(android.net.ConnectivityManager.class);
         android.net.NetworkCapabilities network = networks.getNetworkCapabilities(networks.getActiveNetwork());
@@ -209,11 +233,11 @@ public final class MainActivity extends Activity {
                 "ઇન્ટરનેટ ઉપલબ્ધ નથી. સાચવેલા નિયમો ચાલુ રહી શકે છે. નવા નિયમો માટે ફરી જોડાઓ."), 15);
         if (vault.data.has("lastSync")) text("Last sync · " + vault.data.getString("lastSync"), 14);
         text("Your parent can see your eligible apps and permitted daily usage. Your messages, browsing content and files stay private.", 15);
-        button("Sync device", () -> { if (!recovering && !Notice.show(this)) notificationSettings(); else { DeviceWorker.register(this); feedback("Sync queued. Refresh status in a moment."); } });
-        button("Refresh status", this::render);
+        if (requested) text(t("Family rules sync automatically in the background.", "ફોન પર પરિવારના નિયમો આપમેળે અપડેટ થાય છે."), 15);
+        else button("Sync device", () -> { if (!recovering && !Notice.show(this)) notificationSettings(); else { DeviceWorker.register(this); feedback("Sync queued."); } });
         if (!recovering) {
             button("Watch JrujuTV", () -> startActivity(new Intent(this, WatchActivity.class).putExtra("device", vault.data.optString("device"))));
-            permissions(enhanced);
+            permissions(requested);
             if (!owner() && FamilyBrowser.available() && vault.data.has("policy"))
                 button("Open family browser · website rules apply here only", () -> open(new Intent(this, FamilyBrowser.class)));
             JSONObject today = vault.data.optJSONObject("today");
@@ -261,7 +285,7 @@ public final class MainActivity extends Activity {
         catch (android.content.pm.PackageManager.NameNotFoundException removed) { return pkg; }
     }
 
-    private void permissions(boolean enhanced) {
+    private void permissions(boolean requested) {
         boolean usage = DeviceInventory.hasUsageAccess(this);
         boolean sharing = DeviceInventory.sharing(this, owner());
         boolean overlay = Settings.canDrawOverlays(this);
@@ -272,11 +296,13 @@ public final class MainActivity extends Activity {
             "\nUsage Access · " + (usage ? "Granted" : "Off") +
             "\nDaily usage sharing · " + (sharing && usage && notifications ? "On" : "Off") +
             "\nBackground work · " + (getSystemService(ActivityManager.class).isBackgroundRestricted() ? "Restricted by Android" : "Scheduled by Android"), 15);
-        button("Notification settings", () -> open(new Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE, getPackageName())));
-        text(t("Optional Usage Access estimates time per app. Sharing sends daily totals to your parent. You can stop sharing and revoke permission in Settings.",
+        if (!requested || !notifications) button("Notification settings", this::notificationSettings);
+        if (requested) text(t("Enhanced needs notifications, Usage Access and Display over other apps. Your guardian receives daily totals. Android Settings controls these permissions.",
+            "Enhanced માટે Notifications, Usage Access અને Display over other apps જરૂરી છે. વાલીને રોજનો વપરાશ મળે છે. પરવાનગીઓ Android Settings માં છે."), 15);
+        else text(t("Optional Usage Access estimates time per app. Sharing sends daily totals to your parent. You can stop sharing and revoke permission in Settings.",
             "Usage Access થી ઍપનો સમય ગણાય છે. મંજૂરી આપો તો રોજનો સમય પેરેન્ટ સાથે શેર થાય છે. Settings માંથી પરવાનગી પાછી લઈ શકો છો."), 15);
-        button("Usage Access settings", () -> open(new Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS)));
-        if (usage || sharing) button(sharing ? "Stop sharing daily usage" : "Share daily usage with my parent", () -> {
+        if (!usage || !requested) button("Usage Access settings", () -> open(new Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS)));
+        if ((!requested && (usage || sharing)) || (requested && !sharing)) button(sharing ? "Stop sharing daily usage" : "Share daily usage with my parent", () -> {
             DeviceInventory.share(this, !sharing);
             render();
         });
@@ -284,24 +310,12 @@ public final class MainActivity extends Activity {
             if (profile) text("Profile management does not control the rest of this phone. Personal app screens are off.", 14);
             return;
         }
-        text("Enhanced Family Protection", 20);
+        if (!requested) return;
         text(t("Display over other apps lets JrujuTV show a family screen on selected apps. Android can hide it. Allow only with your guardian. Settings, calls and recovery stay available.",
             "પસંદ કરેલી ઍપ ઉપર પરિવારની સ્ક્રીન બતાવવા માટે Display over other apps જરૂરી છે. પેરેન્ટની સાથે પરવાનગી આપો. કૉલ અને સેટિંગ્સ ખુલ્લાં રહેશે."), 15);
-        button("Display over other apps · " + (overlay ? "Granted" : "Off"), () ->
+        if (overlay) text("Display over other apps · Granted", 15);
+        else button("Allow Display over other apps", () ->
             open(new Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, android.net.Uri.parse("package:" + getPackageName()))));
-        if (enhanced) button("Stop Enhanced protection", () -> { FamilyGate.stop(this); render(); });
-        else if (notifications && usage && overlay && sharing) {
-            button(t("Start Enhanced protection", "Enhanced સુરક્ષા ચાલુ કરો"), () ->
-                new AlertDialog.Builder(this).setTitle("Start app restriction screens?")
-                    .setMessage("With guardian and phone user approval, JrujuTV checks foreground app names locally while unlocked. It shares daily times and which restricted apps encountered a family screen. It cannot read the screen. A visible service uses battery and can be stopped in its notification or here. It cannot pause picture-in-picture, audio or Android itself.")
-                    .setNegativeButton("Keep Standard", null)
-                    .setPositiveButton("Agree and start", (dialog, which) -> {
-                        try {
-                            startForegroundService(new Intent(this, FamilyGate.class));
-                            page.postDelayed(() -> { if (!isDestroyed() && !working) render(); }, 750);
-                        } catch (RuntimeException denied) { feedback("Android prevented startup. Standard protection remains available."); }
-                    }).show());
-        } else text("To start Enhanced, allow notifications, Usage Access, daily sharing and Display over other apps. If unavailable, stay in Standard. Never bypass an Android warning.", 15);
     }
 
     private void authDialog() {

@@ -3,7 +3,6 @@
     <string name="restricted">%1$s પર પ્રતિબંધ છે</string>
     <string name="home">હોમ સ્ક્રીન પર જાઓ</string>
     <string name="ask_parent">પેરેન્ટની મંજૂરી માગો</string>
-    <string name="stop_enhanced">Enhanced સુરક્ષા બંધ કરો</string>
     <string name="guardian_consent">હું વાલી છું. આ ફોન લિંક કરવાની અને ઉપર જણાવેલી માહિતી શેર કરવાની મંજૂરી આપું છું.</string>
     <string name="browser_scope">JrujuTV Kids · વેબસાઇટના નિયમો ફક્ત અહીં લાગુ પડે છે. સ્ક્રિપ્ટ કે કુકી જરૂરી હોય તેવી સાઇટ કદાચ ન ચાલે.</string>
     <string name="browser_open">HTTPS પેજ ખોલો</string>

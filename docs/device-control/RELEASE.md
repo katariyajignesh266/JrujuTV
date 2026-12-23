@@ -1,5 +1,7 @@
 # Android release and update runbook
 
+The automatic Enhanced candidate is 1.2.0 (version code 3). Apply migration 030 after 029, install the updated dispatch schedule and deploy the matching guardian dashboard before distributing it. Test an in-place upgrade from 1.1.0 with a previously active Enhanced link and a separate Standard link. Confirm permission prompts, visible protection, background updates, network recovery and guardian unlink. The staging package and unsigned production assembly are unsuitable for distribution.
+
 ## Distribution status on 16 December 2026
 
 The [public GitHub asset](https://github.com/katariyajignesh266/JrujuTV/releases/tag/v1.0.0) is the existing signed **preview**. GitHub reported `prerelease=true` and `immutable=false`. It remains available for manual pairing and the existing features. There is no approved stable Enhanced APK in this repository. Do not use this preview for managed QR setup or as a recommended update.

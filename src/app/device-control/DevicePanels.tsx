@@ -64,7 +64,7 @@ export function ApplicationPanel({ data, confirmPolicy, request, busy }: PanelPr
     request({ action, title, description, body: { expected_version: device.version, package_name: pkg, minutes } });
   return <>
     {device.state !== 'active' ? <p>These are historical observations. New restrictions are disabled.</p> :
-      !canRestrict ? <p className={styles.notice}>App restrictions are off. With your child, open the updated Kids app, review Usage Access and Display over other apps, then start Enhanced protection if available. Reporting and reminders alone cannot stop an app.</p> :
+      !canRestrict ? <p className={styles.notice}>App restrictions are off. For an Enhanced link, check notifications, Usage Access and Display over other apps with your child. Kids 1.2 starts protection automatically once setup is complete.</p> :
       <p>{managed ? 'Block requests Android suspension. Only the phone can confirm the result.' :
         'Restrict requests the Kids screen. An encounter means the phone reported showing it. It does not suspend the app.'} Select one app for timed changes.</p>}
     {absent.length > 0 && device.state === 'active' && <button disabled={busy} onClick={() => change(absent, false)}>Remove manual rules for unavailable apps ({absent.length})</button>}
@@ -95,7 +95,7 @@ export function ApplicationPanel({ data, confirmPolicy, request, busy }: PanelPr
         <small>Timed restrictions require an updated Kids app.</small>}
       {(blocked.has(single) || restricted.has(single) || policy.kiosk) && <button value="grant">Grant additional time</button>}
     </form>}
-    {!visible.length && <p className={styles.emptyText}>{apps.length ? 'No apps match this search and filter.' : 'No application inventory has been reported. Open JrujuTV Kids and sync the device.'}</p>}
+    {!visible.length && <p className={styles.emptyText}>{apps.length ? 'No apps match this search and filter.' : 'Waiting for the first automatic app report. Check the phone’s connection and permissions if this continues.'}</p>}
     <ul className={styles.list}>{visible.slice(0, limit).map(app => {
       const pkg = app.package_name;
       const override = policy.overrides[pkg];
@@ -178,7 +178,7 @@ function ruleEffect(device: Device) {
   const { managed, enhanced } = protection(device);
   if (managed) return 'Android will attempt to suspend eligible apps while these rules apply.';
   if (enhanced) return 'Kids will try to show its restriction screen when a selected app opens.';
-  return 'Reminders only. Apps stay available. These rules can restrict apps later if you start Enhanced protection.';
+  return 'Reminders only. Apps stay available. These rules can restrict apps once Enhanced protection is running.';
 }
 
 function TimeLimits({ data, confirmPolicy }: PanelProps) {
@@ -344,8 +344,8 @@ export function SettingsPanel({ device, busy, request }: { device: Device; busy:
       <h3>Latest device report</h3>
       <dl className={styles.checks}>{checks.map(([key, value]) => <div key={key}><dt>{key}</dt><dd>{value}</dd></div>)}</dl>
       {caps.profile_owner && <p>Android limits profile management to that profile. Personal apps remain outside that authority.</p>}
-      {!managed && !enhanced && <p>To try Enhanced Family Protection on an existing phone, open the updated Kids app, review the permissions together and start protection there. If Android declines a permission, keep Standard protection. Never remove apps or accounts to enable it.</p>}
-      {(caps.background === false || device.push_registered === false) && <p className={styles.notice}>Updates may be delayed. Check connectivity and battery settings with your child, then tap Sync device in Kids.</p>}
+      {!managed && !enhanced && <p>Enhanced Family Protection starts automatically on supported phones with an Enhanced link and the required Android permissions. Standard links provide reminders.</p>}
+      {(caps.background === false || device.push_registered === false) && <p className={styles.notice}>Updates may be delayed. Check connectivity and background battery settings with your child. Kids retries automatically.</p>}
       <a className={styles.guideLink} href={ROUTES.kidsDownload} target="_blank" rel="noreferrer">Check the latest download and update guide</a>
       <h3>Recovery and unlinking</h3>
       <p>Keep this device connected until it confirms removal of the JrujuTV rules. For offline recovery, use Parent recovery in Kids with your saved guardian code. Reconnect to finish.</p>
@@ -353,7 +353,7 @@ export function SettingsPanel({ device, busy, request }: { device: Device; busy:
         description: 'Restore access and end reporting. Apps, files and accounts stay on the phone. Android management on dedicated phones can remain in place.',
         action: 'unlink', body: { expected_version: device.version } })}>Unlink device</button>
     </>}
-    {device.state === 'unlinking' && <p>Waiting for the phone to confirm removal of the rules. Open JrujuTV Kids and sync, or use Parent recovery on the device.</p>}
+    {device.state === 'unlinking' && <p>Waiting for the phone to confirm removal of the rules. Keep it connected or use Parent recovery on the device.</p>}
     {device.state === 'revoked' && <>
       <p>Link revoked. You can remove the historical record from JrujuTV. This action sends nothing to the phone.</p>
       <button disabled={busy} onClick={() => request({ title: 'Delete this unlinked cloud record?',

@@ -28,11 +28,8 @@ final class Notice {
         return true;
     }
     static Notification enhanced(Context c) {
-        PendingIntent pause = PendingIntent.getService(c, 1, new Intent(c, FamilyGate.class).setAction(FamilyGate.STOP),
-            PendingIntent.FLAG_IMMUTABLE);
         return builder(c).setContentTitle("JrujuTV Kids · Enhanced protection")
-            .setContentText("Checking foreground apps for family rules. Tap to review or stop.")
-            .addAction(new Notification.Action.Builder(null, "Stop Enhanced", pause).build())
+            .setContentText("Checking apps and syncing family rules. Tap to review.")
             .setOngoing(true).setOnlyAlertOnce(true).build();
     }
     static void remind(Context c, boolean limit, boolean schedule) {

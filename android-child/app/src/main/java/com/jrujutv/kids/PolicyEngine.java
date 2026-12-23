@@ -42,10 +42,10 @@ final class PolicyEngine {
                 for (String pkg : eligible) gated.put(pkg, rules.explain(pkg));
                 if (!FamilyGate.install(inventory.context, vault.data.optInt("version"), gated)) {
                     gated.clear();
-                    problem("permission_required", "Enhanced protection stopped. Check permissions and start it on this phone.");
+                    problem("permission_required", "Enhanced protection is unavailable. Check Android permissions.");
                 }
             } else if (!rules.requiresRestriction.isEmpty() || policy.optBoolean("kiosk")) {
-                problem("permission_required", "App restriction screens are off. Start Enhanced protection on this phone.");
+                problem("permission_required", "App restriction screens are off. Check Enhanced setup and Android permissions.");
             } else if ("applied".equals(status) && (policy.optJSONArray("schedules") != null && policy.getJSONArray("schedules").length() > 0
                        || policy.optJSONObject("limits") != null && policy.getJSONObject("limits").length() > 0)) {
                 reason = "Reminders only. Enhanced protection is off.";

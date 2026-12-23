@@ -32,7 +32,7 @@
         <activity android:name=".FamilyBrowser" android:exported="false"/>
         <service android:name=".FamilyGate" android:exported="false" android:foregroundServiceType="specialUse">
             <property android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
-                android:value="A guardian and device user start a visible, stoppable family restriction screen for selected foreground apps. Checks package transitions locally while unlocked."/>
+                android:value="After guardian setup and Android permission grants, a visible family protection service checks package transitions locally while unlocked, updates parent rules and shows restriction screens for selected apps."/>
         </service>
         <activity android:name=".WatchActivity" android:process=":watch" android:exported="false"/>
         <activity android:name=".ProvisionActivity" android:permission="android.permission.BIND_DEVICE_ADMIN" android:exported="true">

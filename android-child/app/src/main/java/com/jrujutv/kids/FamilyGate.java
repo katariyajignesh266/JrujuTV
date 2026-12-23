@@ -14,11 +14,10 @@ import java.util.*;
 import java.util.concurrent.*;
 import org.json.JSONObject;
 
-/** Started only by a visible activity, after the family accepts the disclosure.
+/** Visible service for a guardian-selected Enhanced link with Android permissions.
  * Never starts an activity on its own or reads a window, screen or typed content.
  */
 public final class FamilyGate extends Service {
-    static final String STOP = "com.jrujutv.kids.STOP_ENHANCED";
     // Android owns the service. Neither a worker nor a pending reply should
     // keep a stopped window and its Context alive through a static root.
     private static volatile WeakReference<FamilyGate> active = new WeakReference<>(null);
@@ -32,8 +31,32 @@ public final class FamilyGate extends Service {
     private View cover;
     private String showing;
     private String shownReason;
-    private boolean locked;
     private WindowManager windows;
+    private EnhancedSync sync;
+
+    static boolean configured(Vault v) {
+        if (!v.data.has("device") || v.data.optBoolean("recovering")) return false;
+        if (v.data.has("setupMode")) return "enhanced".equals(v.data.optString("setupMode"));
+        // 1.1 did not store setup intent. A locally installed restriction is
+        // evidence of prior activation. Ordinary Usage Access alone isn't.
+        return v.data.optJSONArray("gated") != null && v.data.optJSONArray("gated").length() > 0;
+    }
+
+    // Called from a visible screen or an Android boot/package replacement event.
+    // Check again inside the service in case the link changed during startup.
+    static boolean startIfAllowed(Context c, Vault vault) {
+        if (active.get() != null || !configured(vault) || !permitted(c)) return false;
+        try {
+            DevicePolicyManagerCheck.ensurePersonal(c, vault);
+            c.startForegroundService(new Intent(c, FamilyGate.class));
+            return true;
+        } catch (RuntimeException denied) { return false; }
+    }
+
+    static void boundary(long when) {
+        FamilyGate service = active.get();
+        if (service != null && service.sync != null) service.sync.boundary = when;
+    }
 
     private static boolean permitted(Context c) {
         return Notice.enabled(c) && DeviceInventory.sharing(c, false)
@@ -76,28 +99,27 @@ public final class FamilyGate extends Service {
 
     @Override public IBinder onBind(Intent intent) { return null; }
     @Override public int onStartCommand(Intent intent, int flags, int startId) {
-        if (intent == null || STOP.equals(intent.getAction()) || !permitted(this)) {
+        if (!permitted(this)) {
             stop(this);
             return START_NOT_STICKY;
         }
-        if (active.get() == this) return START_NOT_STICKY;
+        if (active.get() == this) return START_STICKY;
         try {
             Vault vault = new Vault(this);
             DevicePolicyManagerCheck.ensurePersonal(this, vault);
             windows = getSystemService(WindowManager.class);
             startForeground(8, Notice.enhanced(this));
+            sync = new EnhancedSync(this);
             active = new WeakReference<>(this);
-            DeviceWorker.signal(this);
             local.scheduleWithFixedDelay(this::check, 0, 1200, TimeUnit.MILLISECONDS);
-        } catch (Exception denied) { stop(this); }
-        // A force stop, reboot or process death needs fresh user activation.
-        return START_NOT_STICKY;
+            return START_STICKY;
+        } catch (Exception denied) { stop(this); return START_NOT_STICKY; }
     }
 
     private static final class DevicePolicyManagerCheck {
         static void ensurePersonal(Context c, Vault vault) {
             android.app.admin.DevicePolicyManager dpm = c.getSystemService(android.app.admin.DevicePolicyManager.class);
-            if (!vault.data.has("device") || vault.data.optBoolean("recovering") ||
+            if (!configured(vault) ||
                 dpm.isDeviceOwnerApp(c.getPackageName()) || dpm.isProfileOwnerApp(c.getPackageName()))
                 throw new IllegalStateException("Personal device link required.");
         }
@@ -105,6 +127,7 @@ public final class FamilyGate extends Service {
     @Override public void onDestroy() {
         if (active.get() == this) active.clear();
         local.shutdownNow();
+        if (sync != null) sync.close();
         main.removeCallbacksAndMessages(null);
         hide();
         stopForeground(STOP_FOREGROUND_REMOVE);
@@ -123,20 +146,30 @@ public final class FamilyGate extends Service {
         try {
             if (!permitted(this)) { stop(this); return; }
             long end = System.currentTimeMillis();
-            if (rules.isEmpty() || !unlocked()) {
-                if (!unlocked()) locked = true;
+            boolean awake = unlocked();
+            // Poll even when there are no rules yet, including the first block.
+            sync.tick(awake, end);
+            if (rules.isEmpty() || !awake) {
                 cursor = 0;
                 foreground = null;
                 main.post(this::hide);
                 return;
             }
-            if (locked) { locked = false; cursor = end - 4000; }
+            // A rule may arrive long after the first launch following unlock.
+            // Replay from the last screen/keyguard boundary within the window.
             if (cursor <= 0 || cursor > end || end - cursor > 15000) {
                 cursor = end - 3600000;
                 foreground = null;
             }
             UsageEvents events = getSystemService(UsageStatsManager.class).queryEvents(cursor, end);
-            if (events == null) { stop(this); return; }
+            if (events == null) {
+                // UsageStats can be temporarily unavailable during unlock.
+                // Keep the visible service and retry while access is granted.
+                cursor = 0;
+                foreground = null;
+                main.post(this::hide);
+                return;
+            }
             cursor = end;
             UsageEvents.Event event = new UsageEvents.Event();
             while (events.hasNextEvent()) {
@@ -182,10 +215,9 @@ public final class FamilyGate extends Service {
                 hide();
                 try { startActivity(new Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME)
                     .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)); }
-                catch (ActivityNotFoundException | SecurityException ignored) { stop(this); }
+                catch (ActivityNotFoundException | SecurityException ignored) { /* Recheck on next tick. */ }
             });
             action(content, getString(R.string.ask_parent), () -> request(pkg));
-            action(content, getString(R.string.stop_enhanced), () -> stop(this));
             ScrollView screen = new ScrollView(this);
             screen.setFillViewport(true);
             screen.addView(content);

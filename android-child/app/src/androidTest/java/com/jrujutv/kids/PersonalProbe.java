@@ -46,7 +46,7 @@ final class PersonalProbe {
     private static JSONObject verify(Instrumentation runner, Context c, long code) throws Exception {
         String installation = c.getSharedPreferences("qa",0).getString("sentinel", null);
         Vault v = new Vault(c);
-        require(code == 2 && TEST.equals(v.data.getString("device")) && TEST.equals(v.data.getString("child"))
+        require(code == 3 && TEST.equals(v.data.getString("device")) && TEST.equals(v.data.getString("child"))
             && "synthetic-only".equals(v.data.getString("secret")) && installation.equals(v.installationId())
             && v.matchesRecoveryCode(CODE) && v.data.getLong("syncSequence") >= 77
             && v.data.getInt("version")==9 && v.data.has("policy"), "Encrypted v1 fields changed");
@@ -54,9 +54,14 @@ final class PersonalProbe {
         require(!new DeviceInventory(c).blockable(c.getPackageName()), "Companion must stay accessible");
         require(!new DeviceInventory(c).blockable("com.android.settings"), "Settings must stay accessible");
         require(Notice.show(c) && DeviceInventory.hasUsageAccess(c) && Settings.canDrawOverlays(c), "QA permissions missing");
-        Activity activity = runner.startActivitySync(new Intent(c, MainActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
         DeviceInventory.share(c,true);
-        runner.runOnMainSync(() -> activity.startForegroundService(new Intent(c, FamilyGate.class)));
+        require(!FamilyGate.startIfAllowed(c, v), "Standard link with permissions switched modes");
+        synchronized (DeviceWorker.LOCK) {
+            Vault enhanced = new Vault(c);
+            enhanced.data.put("setupMode","enhanced");
+            enhanced.save();
+        }
+        Activity activity = runner.startActivitySync(new Intent(c, MainActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
         await(() -> FamilyGate.ready(c), "Enhanced service did not start");
         JSONObject block = new JSONObject().put("blocked",new JSONArray().put(FIXTURE));
         PolicyEngine enabled = apply(c,block,10);
@@ -79,6 +84,7 @@ final class PersonalProbe {
             v.data.put("recovering",true);
             v.save();
             DeviceWorker.restore(c,v);
+            require(!FamilyGate.startIfAllowed(c,v), "Recovery re-enabled the service");
             require(new Vault(c).matchesRecoveryCode(CODE), "Lost recovery credentials before receipt");
             DeviceWorker.finishRecovery(c,v);
             Vault done = new Vault(c);

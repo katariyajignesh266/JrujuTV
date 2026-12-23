@@ -60,7 +60,7 @@ export function commandLabel(status: string) {
     case 'dispatched': return 'Dispatched · waiting for device';
     case 'applying': return 'Device received policy · applying';
     case 'applied': return 'Policy synchronized';
-    case 'offline': return 'Offline · waiting for device';
+    case 'offline': return 'Saved · waiting for the phone to reconnect';
     default: return status.replaceAll('_', ' ');
   }
 }

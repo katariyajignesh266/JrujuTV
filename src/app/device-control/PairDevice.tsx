@@ -10,7 +10,7 @@ import { deviceRequest, type Child } from './device-data';
 import styles from './DeviceControl.module.css';
 
 type Mode = 'enhanced' | 'standard' | 'managed';
-type Invitation = { session_id: string; code: string; expires_at: string; recovery_code: string };
+type Invitation = { session_id: string; code: string; expires_at: string; recovery_code: string; setup_mode?: Mode };
 type Progress = { status: 'waiting' | 'linked' | 'cancelled' | 'expired' | 'superseded'; device_id: string | null };
 
 export function PairDevice({ child, close }: { child: Child; close: (deviceId?: string) => void }) {
@@ -33,7 +33,7 @@ export function PairDevice({ child, close }: { child: Child; close: (deviceId?: 
   const seconds = pair ? Math.max(0, Math.ceil((Date.parse(pair.expires_at) - now) / 1000)) : 0;
   const t = (en: string, gujarati: string) => gu ? gujarati : en;
   const options = [
-    ['enhanced', 'Enhanced Family Protection', t('Recommended for personal phones. Show a restriction screen when selected apps are detected. It can be stopped or bypassed.', 'વ્યક્તિગત ફોન માટે ભલામણ. પસંદ કરેલી ઍપ ખૂલે ત્યારે પ્રતિબંધનો પડદો દેખાઈ શકે છે. તેને બંધ કરવો કે ટાળવો શક્ય છે.')],
+    ['enhanced', 'Enhanced Family Protection', t('Automatically sync family rules and show a restriction screen on selected apps. Android controls permissions and background activity.', 'પરિવારના નિયમો આપમેળે અપડેટ થાય છે અને પસંદ કરેલી ઍપ પર પ્રતિબંધની સ્ક્રીન દેખાય છે. પરવાનગીઓ અને બૅકગ્રાઉન્ડ સેવા Android નિયંત્રિત કરે છે.')],
     ['standard', 'Standard Family Protection', t('Share visible apps. Optional Usage Access adds screen time and reminders. Apps stay available.', 'દેખાતી ઍપની યાદી શેર થાય છે. Usage Access આપવાથી સ્ક્રીન ટાઇમ અને રિમાઇન્ડર મળે છે. ઍપ ચાલુ રહે છે.')],
     ['managed', 'Fully Managed Protection', t('Optional Android app suspension on supported dedicated phones. Only for a new or already empty phone at the welcome screen. A separate system reset erases personal data. Never reset an existing phone for this.', 'સુસંગત ખાસ ફોન માટે વૈકલ્પિક Android પ્રતિબંધ. ફક્ત સ્વાગત સ્ક્રીન પરના નવા કે પહેલેથી ખાલી ફોન માટે. અલગથી રીસેટ કરવાથી બધો ડેટા મટી જાય છે. આ માટે ચાલુ ફોન રીસેટ કરશો નહીં.')],
   ] as const;
@@ -71,7 +71,7 @@ export function PairDevice({ child, close }: { child: Child; close: (deviceId?: 
         close();
         return;
       }
-      const next = await deviceRequest<Invitation>('pair', child.id, null, managed ? { mode: 'managed' } : {});
+      const next = await deviceRequest<Invitation>('pair', child.id, null, { mode });
       if (!next.session_id || !(managed ? /^[A-F0-9]{64}$/ : /^[A-F0-9]{12}$/).test(next.code) ||
           !/^[A-F0-9]{32}$/.test(next.recovery_code) || !Number.isFinite(Date.parse(next.expires_at))) {
         throw new Error(t('Pairing is unavailable. Update Device Control before continuing.', 'પેરિંગ ઉપલબ્ધ નથી. પહેલાં Device Control અપડેટ કરો.'));
@@ -114,12 +114,13 @@ export function PairDevice({ child, close }: { child: Child; close: (deviceId?: 
         </> : <>
           <a className={styles.guideLink} href={ROUTES.kidsDownload} target="_blank" rel="noreferrer">{t('Download JrujuTV Kids & read the privacy policy', 'JrujuTV Kids ડાઉનલોડ કરો અને ગોપનીયતા નીતિ વાંચો')}</a>
           {kidsRelease.versionCode < 2 && <p className={styles.notice}>{t('The current download supports manual pairing and limited reporting. Enhanced features and pairing by QR require the updated app. Install updates over your existing app.', 'હાલની ડાઉનલોડમાં કોડ વડે પેરિંગ અને મર્યાદિત રિપોર્ટ મળે છે. Enhanced અને QR પેરિંગ માટે અપડેટ જરૂરી છે. હાલની ઍપ ઉપર જ અપડેટ ઇન્સ્ટોલ કરો.')}</p>}
-          {mode === 'enhanced' && <p>{t('After pairing, allow Usage Access and Display over other apps on the phone, then start Enhanced protection. A visible notification stays on. You can stop it or revoke permissions at any time.', 'પેરિંગ પછી ફોન પર Usage Access અને Display over other apps આપીને Enhanced શરૂ કરો. નોટિફિકેશન દેખાશે. તમે ગમે ત્યારે તેને બંધ કરી શકો અથવા પરવાનગી પાછી ખેંચી શકો.')}</p>}
+          {mode === 'enhanced' && <p>{t('With Kids 1.2 or later, approve notifications, Usage Access and Display over other apps together. Enhanced starts automatically, keeps a visible notification and shares daily app times. Android can limit background work or revoke access.', 'Kids 1.2 કે પછીના વર્ઝનમાં બાળક સાથે Notifications, Usage Access અને Display over other apps મંજૂર કરો. Enhanced આપમેળે શરૂ થાય છે, સૂચના દેખાય છે અને રોજનો ઍપ વપરાશ શેર થાય છે. Android બૅકગ્રાઉન્ડ સેવા કે પરવાનગી મર્યાદિત કરી શકે છે.')}</p>}
         </>}
         <p>{t('With your child, review the shared data. You can see device details, visible apps, permissions, access requests, restriction encounters and optional app usage totals. Messages and files stay private. A new code replaces any earlier invitation.', 'બાળક સાથે શેર થતી માહિતી વાંચો. તમે ફોનની વિગતો, ઍપ, પરવાનગી, વિનંતી, પ્રતિબંધ દેખાયાની માહિતી અને વૈકલ્પિક વપરાશ જોઈ શકશો. સંદેશા અને ફાઇલો ખાનગી રહેશે. નવો કોડ જૂની આમંત્રણ કડી રદ કરશે.')}</p>
         <label className={styles.check}><input type="checkbox" checked={consent} disabled={busy} onChange={e => setConsent(e.target.checked)} />
           {t('I am the authorized guardian and approve this link and data sharing.', 'હું અધિકૃત વાલી છું અને આ જોડાણ તથા માહિતી શેર કરવાની મંજૂરી આપું છું.')}</label>
       </>}
+      {pair && waiting && mode === 'enhanced' && pair.setup_mode !== mode && <p role="alert">{t('This server only supports ordinary pairing. Update Device Control for automatic Enhanced setup.', 'આ સર્વર પર ફક્ત સામાન્ય પેરિંગ ઉપલબ્ધ છે. આપમેળે Enhanced સેટઅપ માટે Device Control અપડેટ કરો.')}</p>}
       {pair && waiting && seconds > 0 && !saved && <>
         <p>{t('Save this guardian recovery code privately. Use Parent recovery in JrujuTV Kids to remove restrictions offline.', 'આ રિકવરી કોડ ખાનગી રીતે સાચવો. ઑફલાઇન પ્રતિબંધ હટાવવા JrujuTV Kids માં Parent recovery ખોલો.')}</p>
         <div className={styles.code}><strong>{pair.recovery_code.match(/.{1,4}/g)?.join('-')}</strong></div>

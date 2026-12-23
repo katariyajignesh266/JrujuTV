@@ -90,8 +90,8 @@ const fixture = createServer(async (req, res) => {
       return send({ devices: devices.filter(device => device.child_id === rpc.p_child) });
     }
     if (rpc.p_action === 'pair') {
-      assert.deepEqual(rpc.p_body, {}, 'Ordinary pairing never requests administrator enrollment.');
-      return send({ session_id:invitation, code:pairCode, expires_at:new Date(Date.now()+600000).toISOString(), recovery_code:'0123456789ABCDEF0123456789ABCDEF' });
+      assert.deepEqual(rpc.p_body, {mode: pairStatus === 'waiting' ? 'standard' : 'enhanced'});
+      return send({ setup_mode:rpc.p_body.mode, session_id:invitation, code:pairCode, expires_at:new Date(Date.now()+600000).toISOString(), recovery_code:'0123456789ABCDEF0123456789ABCDEF' });
     }
     if (rpc.p_action === 'pair_status') {
       assert.deepEqual(rpc.p_body, {session_id:invitation});
@@ -283,7 +283,7 @@ try {
   assert.deepEqual(inventory.map(d=>d.policy.blocked.length),[1,0,0]);
   await page.select('main label:has(option[value="'+devices[1].id+'"]) select',devices[1].id);
   await has('Alex tablet app'); assert.ok(!(await body()).includes('Requested · Android suspension'));
-  await switchChild(1); await has('Sam phone app'); await has('Offline / last known');
+  await switchChild(1); await has('Sam phone app'); await has('Linked · awaiting contact');
   await page.type('input[aria-label="Search installed apps"]','chrome'); await click('Block'); await click('Confirm'); await has('Requested · Android suspension');
   assert.deepEqual(inventory.map(d=>d.policy.blocked),[['com.google.android.youtube'],[],['com.android.chrome']]);
   await switchChild(0); await has('Alex phone app');
@@ -299,7 +299,7 @@ try {
   assert.equal(await page.$eval('dialog button:disabled',el=>el.textContent),'Generate pairing code');
   assert.equal(await page.$eval('dialog input[type=radio]:checked',el=>el.value),'enhanced');
   await click('ગુજરાતી');
-  await page.waitForFunction(()=>document.querySelector('dialog')?.innerText.includes('વ્યક્તિગત ફોન'));
+  await page.waitForFunction(()=>document.querySelector('dialog')?.innerText.includes('Enhanced આપમેળે શરૂ થાય છે'));
   await click('English');
   await page.tap('dialog input[value=managed]');
   await page.waitForFunction(()=>document.querySelector('dialog')?.innerText.includes('Unavailable until a compatible signed release'));
@@ -356,11 +356,12 @@ try {
   console.log('PASS personal setup guide selection, Gujarati, mobile touch, QR isolation, managed release gate and enrollment tracking');
   const enhanced = inventory[2];
   Object.assign(enhanced.device, {management_mode:'enhanced',app_version:'1.1.0',push_registered:true,
-    last_seen:now, gate_observed_at:now,gate_version:enhanced.device.version,
+    last_seen:new Date(Date.now()-5*86400000).toISOString(), gate_observed_at:now,gate_version:enhanced.device.version,
     capabilities:{gate:true,notifications:true,usage:true,overlay:true,background:true,schedules:true,filtered_browser:true,suspend:false,kiosk:true}});
   enhanced.policy.blocked = [];
   for (const app of enhanced.apps) app.gated = false;
   await switchChild(1); await has('Enhanced Family Protection');
+  await has('You can still save supported changes');
   if (process.env.JRUJU_DASHBOARD_PREVIEWS) await page.screenshot({path:path.join(process.env.JRUJU_DASHBOARD_PREVIEWS,'enhanced.png'),fullPage:true});
   await page.type('input[aria-label="Search installed apps"]','chrome');
   await click('Restrict'); await click('Confirm'); await has('Requested · App restriction');
@@ -372,6 +373,8 @@ try {
   await click('Cancel rule'); await click('Confirm');
   await page.waitForFunction(()=>!document.querySelector('main')?.innerText.includes('Temporary rule until'));
   enhanced.device.gate_version = enhanced.device.version;
+  enhanced.device.last_seen = now;
+  enhanced.commands[0] = {id:randomUUID(),version:enhanced.device.version,status:'applied',created_at:now,retry_count:0};
   enhanced.apps[1].gated = true; enhanced.apps[1].encountered_at = now;
   enhanced.requests = [{id:randomUUID(),package_name:'com.android.chrome',status:'pending',created_at:now}];
   await switchChild(0); await has('Alex phone app'); await switchChild(1); await has('Restriction encountered');
