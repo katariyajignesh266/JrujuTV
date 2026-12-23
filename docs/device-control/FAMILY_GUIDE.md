@@ -26,6 +26,7 @@ JrujuTV Kids 1.2.0 (build 3) supports pairing by code or QR. Look for `app-relea
 ### Understand the report and recover
 
 - **Requested** means the parent saved a rule. **Policy synchronized** means the phone responded. **Restriction enabled** is the app-level rule reported by the phone. **Restriction encountered** records a reported screen. Only the separate **Android suspension confirmed** status indicates an OS suspension.
+- **Linked · sign-in needed** means the phone needs a new sign-in. Open JrujuTV Kids on the linked phone, tap **Sign in again** and enter the same child’s username and PIN there. Keep the existing link. The phone will fetch the latest saved rules.
 - Notifications, recent apps, split screen, picture-in-picture, background audio and battery restrictions can affect Enhanced. A missing permission, offline phone or older report can make current protection uncertain. You can save changes using the last reported capabilities. Kids fetches them automatically when connected. Android may delay updates while asleep. If you force-stopped Kids, open it once and check permissions. Do not remove accounts or apps.
 - A parent can select **Device settings → Unlink device** and wait for confirmation. Offline, use **Parent recovery** in Kids with the private code. Reconnect to finalize. Renew the same child's sign-in if needed. Keep the recovery code until the parent sees confirmation. If the code is lost, use the authenticated parent dashboard online.
 - Unlinking releases JrujuTV rules. If you later choose **Delete unlinked cloud record**, it removes that historical cloud record only. This separate decision cannot erase the phone.
@@ -62,6 +63,8 @@ JrujuTV Kids 1.2.0 (બિલ્ડ 3)માં કોડ લખીને અથ
 4. સ્ક્રીન પર કારણ અને સમય જુઓ. **પેરેન્ટની મંજૂરી માગો** અથવા **હોમ સ્ક્રીન પર જાઓ** પસંદ કરો. વિનંતી મોકલવા ઇન્ટરનેટ જરૂરી છે. વેબસાઇટના નિયમો ફક્ત Kids ના પરિવાર બ્રાઉઝરમાં લાગુ પડે છે. મેસેજ, પાસવર્ડ, ખાનગી ફાઇલો કે વેબપેજની સામગ્રી વાલીને મોકલાતી નથી.
 
 ### સ્થિતિ અને રિકવરી
+
+**Linked · sign-in needed** દેખાય તો લિંક કરેલા ફોનમાં JrujuTV Kids ખોલો. **Sign in again** દબાવી એ જ બાળકનું યુઝરનેમ અને PIN ફોનમાં નાખો. લિંક ચાલુ રાખો. ફોન પર તાજા નિયમો આપમેળે આવી જશે.
 
 **Requested** એટલે વિનંતી સાચવાઈ. **Policy synchronized** એટલે ફોનનો જવાબ મળ્યો. **Restriction enabled** એટલે ઍપની સ્ક્રીન માટે નિયમ ચાલુ છે. **Restriction encountered** એટલે સ્ક્રીન દેખાયાનો રિપોર્ટ મળ્યો. ફક્ત **Android suspension confirmed** એટલે Android એ ઍપ સ્થગિત કરી હોવાની પુષ્ટિ મળી. બે ઍપ એકસાથે ખુલ્લી હોય, નાની વિન્ડોમાં વીડિયો ચાલે કે બૅટરી બચાવવાનો વિકલ્પ ચાલુ હોય ત્યારે Enhanced મર્યાદિત રહી શકે છે.
 

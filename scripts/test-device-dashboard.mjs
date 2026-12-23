@@ -64,6 +64,7 @@ const fixture = createServer(async (req, res) => {
     res.writeHead(status, { 'Content-Type':'application/json' }); res.end(JSON.stringify(value));
   };
   if (req.method === 'OPTIONS') return send({});
+  if (url.pathname === '/auth/v1/logout') return send({});
   if (url.pathname === '/auth/v1/user') return send(user ?? {}, user ? 200 : 401);
   if (url.pathname === '/rest/v1/profiles') return send(user ? [{ id:user.id }] : []);
   if (url.pathname === '/rest/v1/children') return send(children.filter(child =>
@@ -272,6 +273,15 @@ try {
     })), true, 'Download page overflow at ' + width);
   }
   assert.equal(requests.length,0,'Child download must not call parent RPCs');
+  // Only sign out the child's browser. Global sign-out would also revoke the
+  // separate Android session once its current access token expires.
+  await page.locator('button[aria-label^="Profile:"]').click();
+  const signedOut = page.waitForRequest(req => req.method() === 'POST' && req.url().includes('/auth/v1/logout'));
+  await page.locator('::-p-aria(Log out[role="menuitem"])').click();
+  const logout = await signedOut;
+  assert.equal(new URL(logout.url()).searchParams.get('scope'),'local');
+  await page.waitForFunction(()=>!document.cookie.includes('sb-127-auth-token='));
+  console.log('PASS child web logout preserves the independent Kids device session');
   await page.setViewport({width:375,height:812,isMobile:true,deviceScaleFactor:1});
   console.log('PASS child Device Control navigation, deep link guard and responsive download page');
   await session(emptySession); await go(); await has('Add a child to get started');
@@ -388,6 +398,15 @@ try {
   await click('Restrict'); await click('Confirm'); await has('Requested · App restriction');
   await has('Waiting for device confirmation');
   assert.doesNotMatch(await body(),/Android suspension confirmed|Restriction encountered/);
+  enhanced.device.needs_sign_in = true;
+  enhanced.commands[0].status = 'dispatched';
+  await switchChild(0); await has('Alex phone app'); await switchChild(1);
+  await has('Linked · sign-in needed'); await has('Saved · waiting for Kids sign-in');
+  await has('Sign in again'); assert.doesNotMatch(await body(), /Recently connected|awaiting contact/i);
+  enhanced.device.needs_sign_in = false;
+  await switchChild(0); await has('Alex phone app'); await switchChild(1); await has('Linked · awaiting contact');
+  assert.doesNotMatch(await body(), /session has ended/i);
+  await page.type('input[aria-label="Search installed apps"]','chrome');
   await page.click('input[aria-label="Select Chrome"]');
   await click('Restrict temporarily'); await click('Confirm'); await has('Temporary rule until');
   assert.ok(requests.some(r=>r.p_action==='restrict_time' && r.p_body.package_name==='com.android.chrome' && r.p_body.minutes===15));

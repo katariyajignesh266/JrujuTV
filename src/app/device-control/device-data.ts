@@ -10,7 +10,7 @@ export type Device = {
     profile_owner?: boolean; admin?: boolean; filtered_browser?: boolean;
   };
   gate_version?: number | null; gate_observed_at?: string | null;
-  app_version?: string | null; push_registered?: boolean;
+  app_version?: string | null; push_registered?: boolean; needs_sign_in?: boolean;
   version: number; state: 'active' | 'unlinking' | 'revoked';
 };
 export type InstalledApp = {

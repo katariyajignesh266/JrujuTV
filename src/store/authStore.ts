@@ -316,7 +316,9 @@ export const useAuthStore = create<AuthState>()((set, get) => {
     logout: async () => {
       set({ loading: true });
       await logoutActivity();
-      await supabase.auth.signOut();
+      // A child's browser and the paired Android agent have separate sessions.
+      // Global logout also revokes the phone's next background token refresh.
+      await supabase.auth.signOut({ scope: get().role === 'child' ? 'local' : 'global' });
       set({
         role: 'guest',
         user: null,

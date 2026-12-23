@@ -14,6 +14,7 @@ export async function createDeviceTestDatabase({ testUpgrade = false } = {}) {
       create role supabase_auth_admin;
       create schema auth;
       create table auth.users(id uuid primary key);
+      create table auth.sessions(id uuid primary key, user_id uuid references auth.users(id), not_after timestamptz);
       create function auth.jwt() returns jsonb stable language sql as $$
         select coalesce(nullif(current_setting('request.jwt.claims',true),''),'{}')::jsonb
       $$;
@@ -34,6 +35,7 @@ export async function createDeviceTestDatabase({ testUpgrade = false } = {}) {
     }
     await db.exec(upgrade);
     await db.exec(await readFile('supabase/migrations/030_enhanced_auto_sync.sql', 'utf8'));
+    await db.exec(await readFile('supabase/migrations/031_device_sync_recovery.sql', 'utf8'));
     return db;
   } catch (error) {
     await db.close();
@@ -44,7 +46,7 @@ export async function createDeviceTestDatabase({ testUpgrade = false } = {}) {
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   const db = await createDeviceTestDatabase({ testUpgrade: true });
   try {
-    for (const name of ['device_control', 'device_notifications', 'family_protection', 'enhanced_auto_sync']) {
+    for (const name of ['device_control', 'device_notifications', 'family_protection', 'enhanced_auto_sync', 'device_sync_recovery']) {
       await db.exec(await readFile('supabase/tests/' + name + '.sql', 'utf8'));
       console.log('PASS', name);
     }

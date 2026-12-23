@@ -223,7 +223,8 @@ function DeviceView({ childId, deviceId, revision, refreshAll, offline }: {
     title, description, action: 'policy', body: { expected_version: device.version, policy: nextPolicy },
   });
   const active = device.state === 'active';
-  const recent = device.last_seen && now - Date.parse(device.last_seen) < 30 * 60_000;
+  const needsSignIn = device.state !== 'revoked' && device.needs_sign_in === true;
+  const recent = !needsSignIn && device.last_seen && now - Date.parse(device.last_seen) < 30 * 60_000;
   const lastSeen = when(device.last_seen);
   const { managed, enhanced, paused, currentGate, label } = protection(device);
   const caps = device.capabilities;
@@ -242,7 +243,7 @@ function DeviceView({ childId, deviceId, revision, refreshAll, offline }: {
     <section className={styles.summary} aria-label="Device information">
       <div className={styles.deviceTitle}><span className={styles.largeIcon}><Smartphone size={28} /></span><div><h2>{device.name}</h2>
         <p>{[device.manufacturer, device.model, device.android_version && 'Android ' + device.android_version].filter(Boolean).join(' · ')}</p></div>
-        <span className={styles.pill} data-live={Boolean(active && recent)}>{active ? (recent ? 'Recently connected' : 'Linked · awaiting contact') : device.state}</span></div>
+        <span className={styles.pill} data-live={Boolean(active && recent)}>{active ? (needsSignIn ? 'Linked · sign-in needed' : recent ? 'Recently connected' : 'Linked · awaiting contact') : device.state}</span></div>
       <dl className={styles.metrics}>
         <div><dt>Protection</dt><dd>{label}</dd></div>
         <div><dt>Visible apps</dt><dd>{device.inventory_at ? apps.length : '—'}</dd></div>
@@ -257,11 +258,13 @@ function DeviceView({ childId, deviceId, revision, refreshAll, offline }: {
           Download Kids {kidsRelease.version}
         </Link>}
         <button disabled={!active || busy || offline} onClick={() => mutate('sync', {expected_version: device.version})}><RefreshCw size={15} /> Sync device</button></div>
-      {current && <p className={styles.caption} role="status">Version {device.version} · {commandLabel(current.status)}
+      {current && <p className={styles.caption} role="status">Version {device.version} · {needsSignIn && awaitingReceipt ? 'Saved · waiting for Kids sign-in' : commandLabel(current.status)}
         {current.reason && ' · ' + current.reason}</p>}
       {active && paused && <p role="alert" className={styles.notice}>Protection reporting paused. Allow parental-control notifications for JrujuTV Kids. Previous Android suspensions may remain in place.</p>}
       {active && enhanced && <p className={styles.caption}>Enhanced Family Protection uses a revocable app screen. Split screen, battery settings and some launches can bypass it.</p>}
-      {active && !recent && <p className={styles.caption}>Showing the last device report. You can still save supported changes. They will sync automatically when the phone reconnects.</p>}
+      {needsSignIn ? <p role="alert" className={styles.notice}>
+        The phone’s Kids session has ended. Open JrujuTV Kids on this phone, tap <strong>Sign in again</strong> and use the same child account. Keep the device linked. Saved changes sync after sign-in.
+      </p> : active && !recent && <p className={styles.caption}>Showing the last device report. You can still save supported changes. They will sync automatically when the phone reconnects. If the phone is online, check the sync message in JrujuTV Kids and use Sign in again if needed.</p>}
       {active && pending > 0 && <button className={styles.review} onClick={() => setSection('Activity report')}>Review access requests ({pending}) <ArrowRight size={16} /></button>}
     </section>
     <nav className={styles.sections} aria-label="Device actions">{sections.map(([name, Icon]) => {
