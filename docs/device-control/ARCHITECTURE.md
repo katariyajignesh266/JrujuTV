@@ -20,7 +20,7 @@ Android 9+ (API 28), target API 36. Availability also depends on the OS build, u
 | Study, bedtime and daily limits | Reminders where enabled | Family screen on eligible apps | Eligible Android suspensions |
 | Manual and temporary app restrictions | Unavailable | Revocable visible screen | OS suspension with readback |
 | Guardian-approved extra time | Rule exception | Same exception releases that screen | Reevaluate the app's own suspension |
-| Website lists | Family browser | Family browser | Compatible managed Chrome settings |
+| Website lists (1.3+) | Family browser and optional local DNS VPN | Family browser and optional local DNS VPN | Compatible managed Chrome settings and optional local DNS VPN |
 | Focus selection | No device lockdown | Selected entertainment apps | Eligible entertainment apps only |
 | Continuous operation | Scheduled work subject to Android | Automatic visible service plus scheduled work | Cached rules, scheduled work, Android can retain suspension |
 | User stops service or revokes access | Reports can become unavailable | Screen stops, recheck permissions locally | Usage-dependent rules may degrade |
@@ -37,7 +37,7 @@ No mode guarantees every app, every window or instant delivery. Safety exclusion
 - [AccessibilityService](https://developer.android.com/reference/android/accessibilityservice/AccessibilityService) would bring extensive access and additional policy obligations. This implementation avoids accessibility data, screen capture, automated taps, credential capture and permission automation. If special access is unavailable, use Standard. Leave restricted settings and security protections intact.
 - [DevicePolicyManager](https://developer.android.com/reference/android/app/admin/DevicePolicyManager) restricts package suspension to authorized management contexts. [Role-protected permissions](https://developer.android.com/reference/android/Manifest.permission) are inaccessible through ordinary consent dialogs. A profile owner's power over its own profile cannot provide general personal-app controls. Legacy admin activation cannot upgrade this installation into a device owner. [Managed configurations](https://developer.android.com/work/managed-configurations) depend on support from the receiving app.
 - [Android provisioning](https://source.android.com/docs/devices/admin/implement) reserves full-device provisioning for initial setup on eligible hardware. [Custom DPC support](https://developer.android.com/work/dpc/build-dpc) has distribution and registration constraints. [Android Management API permissible usage](https://developers.google.com/android/management/permissible-usage) excludes consumer parental control. This project does not use that service. Check manufacturer and distribution eligibility before enabling any managed offer.
-- A [VpnService](https://developer.android.com/develop/connectivity/vpn) requires user approval and can displace another active VPN. DNS alone cannot reliably identify every encrypted destination or URL path. The chosen browser scope avoids routing unrelated traffic, installing trust certificates or decrypting traffic.
+- [Website protection](WEBSITE_PROTECTION.md) uses an opt-in [VpnService](https://developer.android.com/develop/connectivity/vpn) with two DNS-only routes. Setup declines to displace a detected VPN. System DNS cannot reliably identify every encrypted destination or URL path. No trust certificate or HTTPS inspection is involved.
 
 ## How a decision reaches the phone
 

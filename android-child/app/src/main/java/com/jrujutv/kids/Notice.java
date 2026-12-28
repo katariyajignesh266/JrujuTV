@@ -32,6 +32,11 @@ final class Notice {
             .setContentText("Checking apps and syncing family rules. Tap to review.")
             .setOngoing(true).setOnlyAlertOnce(true).build();
     }
+    static Notification website(Context c, int status) {
+        return builder(c).setContentTitle("JrujuTV Kids · " + c.getString(R.string.website_title))
+            .setContentText(c.getString(status)).setStyle(new Notification.BigTextStyle().bigText(c.getString(status)))
+            .setOngoing(true).setOnlyAlertOnce(true).build();
+    }
     static void remind(Context c, boolean limit, boolean schedule) {
         if (!enabled(c)) return;
         String text = limit ? "A daily app limit has been reached." : "A study or bedtime schedule has started.";

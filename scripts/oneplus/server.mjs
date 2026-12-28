@@ -16,9 +16,10 @@ const emulator = process.argv[2] === 'Emulator';
 const check = process.argv[2] === 'Check' || emulator;
 assert.ok(check || process.argv[2] === 'Start');
 const home = join(process.env.LOCALAPPDATA,'JrujuTV','OnePlus-1.1.0');
-const meta = JSON.parse(readFileSync(join(home,'device-1.2.0.json'),'utf8'));
+const meta = JSON.parse(readFileSync(join(home,'device-1.3.0.json'),'utf8'));
 assert.match(meta.ip,/^(?:10|192\.168|172\.(?:1[6-9]|2\d|3[01]))\.[0-9.]+$/);
-const addr = check && !emulator ? '127.0.0.1' : meta.ip;
+// AVD's 10.0.2.2 alias reaches a server bound only to the host loopback interface.
+const addr = check && (!emulator || meta.ip==='10.0.2.2') ? '127.0.0.1' : meta.ip;
 const port = 48631;
 const name = join(home,'server-'+meta.ip);
 const cert = new X509Certificate(readFileSync(name+'.cer'));
@@ -59,11 +60,14 @@ async function openLocal() {
     await fresh.close();
   }
   const stored=new PGlite(path,pg);
-  const schema=await stored.query("select 1 from information_schema.columns where table_schema='device_control' and table_name='devices' and column_name='setup_mode'");
-  if(!schema.rows.length) await stored.exec('begin;\n'+readFileSync('supabase/migrations/030_enhanced_auto_sync.sql','utf8')+'\ncommit;');
+  await stored.exec('create table if not exists auth.sessions(id uuid primary key, user_id uuid references auth.users(id), not_after timestamptz)');
+  for (const [column,migration] of [['setup_mode','030_enhanced_auto_sync'],['sync_session_id','031_device_sync_recovery'],['website_state','032_website_protection']]) {
+    const schema=await stored.query("select 1 from information_schema.columns where table_schema='device_control' and table_name='devices' and column_name=$1",[column]);
+    if(!schema.rows.length) await stored.exec('begin;\n'+readFileSync('supabase/migrations/'+migration+'.sql','utf8')+'\ncommit;');
+  }
   return stored;
 }
-if(check && !existsSync(join(path,'PG_VERSION'))){
+if(check && !emulator && !existsSync(join(path,'PG_VERSION'))){
   const initial=await openLocal();
   assert.equal((await initial.query("select id from public.children where username='oneplus'")).rows.length,1);
   await initial.close();
@@ -88,7 +92,7 @@ async function control(b) {
   if(b.action==='devices') return guardian('devices');
   if(b.action==='pair'){
     permitted(b.consent===true);
-    const invitation=await guardian('pair',null,{mode:'enhanced'});
+    const invitation=await guardian('pair',null,{mode:emulator && process.env.JTV_WEB_TEST==='standard'?'standard':'enhanced'});
     const password=String(randomInt(1000000000,10000000000));
     pairLogin={password,until:Date.parse(invitation.expires_at)};
     const qr=renderToStaticMarkup(createElement(QRCodeSVG,{xmlns:'http://www.w3.org/2000/svg',value:'JRUJUTV:PAIR:1:'+invitation.code,size:186,marginSize:4}));
@@ -129,6 +133,7 @@ async function session(refresh) {
     permitted(rows.length===1,401);
   }
   const token=secret();
+  await db.query("insert into auth.sessions(id,user_id,not_after) values($1,$2,now()+interval '1 hour') on conflict(id) do update set not_after=excluded.not_after",[child,child]);
   activeAccess.set(token,Date.now()+3600000);
   return {access_token:token,refresh_token:refresh,expires_in:3600,user:{id:child,app_metadata:{role:'child',parent_id:parent}}};
 }
@@ -170,7 +175,7 @@ function handler(local){
     res.setHeader('Content-Type','application/json');
     try {
       if(emulator && !local) permitted(req.socket.remoteAddress===addr);
-      permitted(req.headers.host===(local?new URL(origin).host:addr+':'+res.socket.localPort));
+      permitted(req.headers.host===(local?new URL(origin).host:(emulator?meta.ip:addr)+':'+res.socket.localPort));
       limit(req.socket.remoteAddress,180);
       if(local && req.method==='GET' && Object.hasOwn(adminFiles,req.url)){
         const [mime,file]=adminFiles[req.url];
@@ -231,7 +236,7 @@ if(check){
     }
   } finally { await close() }
 } else {
-  console.log('JrujuTV Test 1.2.0 | private local server | Ctrl+C to stop');
+  console.log('JrujuTV Test 1.3.0 | private local server | Ctrl+C to stop');
   console.log('Open '+origin+' on this computer. Enter this temporary console PIN: '+challenge);
   console.log('Only use a trusted private Wi-Fi network. Automatic stop after two hours.');
   let done=false;

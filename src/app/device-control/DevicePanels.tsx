@@ -130,51 +130,6 @@ export function ApplicationPanel({ data, confirmPolicy, request, busy }: PanelPr
   </>;
 }
 
-function Restrictions({ data, confirmPolicy }: PanelProps) {
-  const [web, setWeb] = useState(data.policy.web);
-  const [entry, setEntry] = useState('');
-  const [query, setQuery] = useState('');
-  const [error, setError] = useState('');
-  const { web: chrome, filtered_browser: browser } = data.device.capabilities;
-  const scope = [chrome && 'managed Chrome', browser && 'the JrujuTV Kids browser'].filter(Boolean).join(' and ');
-  if (!scope) return <>
-    <p>Browser filtering is unavailable. You can still clear the saved rules.</p>
-    <button onClick={() => confirmPolicy('Clear website rules?', 'Remove saved domain rules at the next supported sync.',
-      { ...data.policy, web: { mode: 'blocklist', domains: [] } })}>Clear website rules</button>
-  </>;
-  function add() {
-    // Convert international names to the same ASCII host format used by Android.
-    const value = entry.trim().replace(/\.$/, '');
-    let raw = '';
-    if (value && !/[\s:/\\@?#%*]/.test(value)) {
-      try { raw = new URL('https://' + value).hostname; }
-      catch { /* The hostname check below reports invalid input. */ }
-    }
-    if (raw.length > 253 || !/^(?=.{1,253}$)(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z](?:[a-z0-9-]{0,61}[a-z0-9])?$/.test(raw)) {
-      setError('Enter a domain such as example.com, without a protocol, path or wildcard.'); return;
-    }
-    if (web.domains.includes(raw)) { setError('This domain is already listed.'); return; }
-    if (web.domains.length >= 250) { setError('Remove a domain before adding more than 250 rules.'); return; }
-    setWeb({ ...web, domains: [...web.domains, raw].sort() }); setEntry(''); setError('');
-  }
-  return <>
-    <p>These rules cover domains and subdomains in {scope} only. Other browsers and apps can use their own connections. HTTPS content stays private.</p>
-    <label className={styles.field}>Domain policy<select value={web.mode} onChange={e => setWeb({ ...web, mode: e.target.value as typeof web.mode })}>
-      <option value="blocklist">Block listed domains</option><option value="allowlist">Allow only listed domains</option></select></label>
-    <form className={styles.inline} onSubmit={e => { e.preventDefault(); add(); }}>
-      <label className={styles.field}>Domain<input value={entry} placeholder="example.com" onChange={e => setEntry(e.target.value)} /></label><button>Add domain</button>
-    </form>
-    {error && <p role="alert">{error}</p>}
-    {web.domains.length > 0 && <label className={styles.field}>Find a rule<input type="search" value={query} onChange={e => setQuery(e.target.value)} /></label>}
-    <ul className={styles.list}>{web.domains.filter(domain => domain.includes(query.toLowerCase())).map(domain =>
-      <li key={domain} className={styles.row}><span>{domain}</span><button onClick={() => setWeb({ ...web, domains: web.domains.filter(d => d !== domain) })}>Remove {domain}</button></li>)}</ul>
-    <button className={styles.primary} disabled={JSON.stringify(web) === JSON.stringify(data.policy.web)} onClick={() =>
-      confirmPolicy('Save website restrictions?', (web.mode === 'allowlist' ?
-        'Request access to listed domains only. An empty list denies all sites and can affect sign-in. ' :
-        'Request a block for the listed domains. ') + 'This applies to ' + scope + ' after synchronization.', { ...data.policy, web })}>Save website rules</button>
-  </>;
-}
-
 function ruleEffect(device: Device) {
   const { managed, enhanced } = protection(device);
   if (managed) return 'Android will attempt to suspend eligible apps while these rules apply.';
@@ -260,7 +215,6 @@ function Schedules({ data, confirmPolicy, mode }: PanelProps & { mode: Schedule[
 }
 
 export function PolicyPanel({ section, ...props }: PanelProps & { section: Section }) {
-  if (section === 'Website restrictions') return <Restrictions {...props} />;
   if (section === 'Screen time') return <TimeLimits {...props} />;
   if (section === 'Study mode' || section === 'Bedtime mode') return <Schedules {...props} mode={section === 'Study mode' ? 'Study' : 'Bedtime'} />;
   const enabled = props.data.policy.kiosk;
@@ -347,7 +301,10 @@ export function SettingsPanel({ device, busy, request }: { device: Device; busy:
       {caps.profile_owner && <p>Android limits profile management to that profile. Personal apps remain outside that authority.</p>}
       {!managed && !enhanced && <p>Enhanced Family Protection starts automatically on supported phones with an Enhanced link and the required Android permissions. Standard links provide reminders.</p>}
       {(caps.background === false || device.push_registered === false) && <p className={styles.notice}>Updates may be delayed. Check connectivity and background battery settings with your child. Kids retries automatically.</p>}
-      <a className={styles.guideLink} href={ROUTES.kidsDownload} target="_blank" rel="noreferrer">Download JrujuTV Kids {kidsRelease.version} and view the update guide</a>
+      <a className={styles.guideLink} href={ROUTES.kidsDownload} target="_blank" rel="noreferrer">
+        {kidsRelease.versionName.localeCompare(device.app_version || '0', 'en', { numeric: true }) < 0
+          ? 'View the Kids setup guide' : 'Download JrujuTV Kids ' + kidsRelease.version + ' and view the update guide'}
+      </a>
       <h3>Recovery and unlinking</h3>
       <p>Keep this device connected until it confirms removal of the JrujuTV rules. For offline recovery, use Parent recovery in Kids with your saved guardian code. Reconnect to finish.</p>
       <button disabled={busy} onClick={() => request({ title: 'Unlink ' + device.name + '?',

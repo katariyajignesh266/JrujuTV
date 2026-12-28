@@ -122,11 +122,41 @@
 .app > label { padding: 0 10px; margin: 0 -5px; }
 .panel .choices { min-width: 0; }
 .panel .choices label { overflow-wrap: anywhere; }
+.webStatus, .webPreview {
+  display: flex; gap: 10px; align-items: flex-start; background: var(--family-paper); border-radius: 12px;
+  padding: 13px 15px; overflow-wrap: anywhere; font-size: .9rem;
+}
+.webStatus[data-tone=action] { background: var(--family-soft); }
+.webStatus svg, .webPreview svg, .webList svg { flex: none; color: var(--family-accent); }
+.webStatus[data-tone=ok] svg { color: #338457; }
+.webStatus p { margin-top: 3px; font-size: .85rem; }
+.webStatus small, .webPreview small, .webList small { display: block; margin-top: 4px; font-size: .76rem; }
+.webHelp summary { cursor: pointer; font-size: .85rem; font-weight: 600; color: var(--family-accent); }
+.webHelp p { margin-top: 7px; max-width: 76ch; font-size: .84rem; }
+.webEditor { display: grid; grid-template-columns: minmax(200px,1fr) minmax(0,2fr); gap: 12px; }
+.webEditor .inline { display: grid; grid-template-columns: minmax(0,1fr) auto; gap: 8px; }
+.webHeading, .webActions { display: flex; align-items: center; flex-wrap: wrap; gap: 10px; }
+.webHeading { margin-top: 6px; padding-top: 15px; border-top: 1px solid var(--family-line); justify-content: space-between; }
+.webHeading h3 { margin: 0; }
+.webHeading span { background: var(--family-soft); color: var(--family-accent); border-radius: 99px; font: 600 .8rem Inter, sans-serif; padding: 3px 8px; }
+.webHeading .field { width: min(100%,260px); }
+.webList { list-style: none; max-height: 45vh; overflow: auto; }
+.webList li {
+  display: grid; grid-template-columns: auto minmax(0,1fr) auto; gap: 10px; align-items: center;
+  font-size: .9rem; border-top: 1px solid var(--family-line); padding: 9px 4px; overflow-wrap: anywhere;
+}
+.webList small button { padding: 0 2px; border: none; color: var(--family-accent); text-decoration: underline; overflow-wrap: anywhere; max-width: 100%; }
+.webActions { padding-top: 5px; }
+.webActions small { color: var(--family-accent); }
 .appDetail small button { padding: 4px 7px; margin-top: 4px; }
 .skeleton { display: grid; gap: 12px; min-height: 95px; }
 .skeleton span { display: block; background: var(--family-soft); height: 14px; width: min(80%,360px); border-radius: 8px; }
 .skeleton span:last-child { width: min(50%,180px); }
 @media (max-width: 680px) {
+  .webEditor { grid-template-columns: minmax(0,1fr); }
+  .webHeading .field { width: 100%; }
+  .webActions button { flex-grow: 1; }
+  .webActions small { width: 100%; text-align: center; }
   .panel :is(.field,.filters > label) :is(input,select) { font-size: 1rem; }
   .dashboard button, .modal button { min-height: 44px; }
   .sections button { padding-inline: 7px; }

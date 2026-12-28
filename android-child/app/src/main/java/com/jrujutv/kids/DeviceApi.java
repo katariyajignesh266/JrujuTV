@@ -122,7 +122,8 @@ final class DeviceApi {
         if (!verifier.matches("[a-f0-9]{64}")) throw new IOException("Server returned an invalid recovery verifier.");
         vault.data.put("device", result.getString("device_id")).put("recovery_hash", verifier);
         vault.data.put("setupMode", result.isNull("setup_mode") ? "standard" : result.getString("setup_mode"))
-            .put("checkin", result.optBoolean("checkin_supported"));
+            .put("checkin", result.optBoolean("checkin_supported"))
+            .put("websiteReporting", result.optBoolean("website_supported"));
         vault.data.remove("setupSession");
         vault.save();
     }

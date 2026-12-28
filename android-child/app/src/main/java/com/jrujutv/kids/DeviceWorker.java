@@ -32,6 +32,7 @@ public final class DeviceWorker extends Worker {
             new OneTimeWorkRequest.Builder(DeviceWorker.class).setInitialDelay(15, TimeUnit.SECONDS).build());
     }
     static void finishRecovery(Context c, Vault vault) throws Exception {
+        WebsiteVpn.stop(c, true);
         FamilyGate.stop(c);
         vault.clearEnrollment();
         c.getSharedPreferences("family_choices", Context.MODE_PRIVATE).edit().putBoolean("usage", false).apply();
@@ -41,6 +42,7 @@ public final class DeviceWorker extends Worker {
         Notice.cancel(c);
     }
     static void restore(Context c, Vault vault) throws Exception {
+        WebsiteVpn.stop(c, true);
         FamilyGate.stop(c);
         PolicyEngine cleanup = new PolicyEngine(new DeviceInventory(c), vault);
         cleanup.apply(new JSONObject(), ZonedDateTime.now(), Collections.emptyMap());
@@ -94,6 +96,7 @@ public final class DeviceWorker extends Worker {
         int cachedVersion = vault.data.optInt("version", 0);
         PolicyEngine local = new PolicyEngine(inventory, vault);
         if (cached != null) {
+            WebsiteVpn.install(c, vault);
             local.apply(cached, localTime, seconds);
             recordLocal(c, vault, local, localTime, seconds);
         }
@@ -123,8 +126,10 @@ public final class DeviceWorker extends Worker {
         if (!Notice.enabled(c)) return pauseCollection(c, vault, api);
         if (inventory.usage && (!DeviceInventory.hasUsageAccess(c) || !DeviceInventory.sharing(c, inventory.owner)))
             return Result.retry();
-        JSONObject snapshot = api.rpc("sync", body);
-        vault.data.put("checkin", snapshot.optBoolean("checkin_supported"));
+        JSONObject snapshot = api.rpc("sync", WebsiteVpn.report(c, vault, body));
+        boolean firstReport = snapshot.optBoolean("website_supported") && !vault.data.optBoolean("websiteReporting");
+        vault.data.put("checkin", snapshot.optBoolean("checkin_supported"))
+            .put("websiteReporting", snapshot.optBoolean("website_supported"));
         if (!vault.data.has("setupMode") && !snapshot.isNull("setup_mode"))
             vault.data.put("setupMode", snapshot.getString("setup_mode"));
         FamilyGate.delivered(cachedVersion, encounters);
@@ -134,7 +139,7 @@ public final class DeviceWorker extends Worker {
         JSONObject policy = unlink ? new JSONObject() : snapshot.getJSONObject("policy");
         String command = snapshot.isNull("command_id") ? null : snapshot.getString("command_id");
         if (unlink && command == null) throw new IllegalStateException("Unlink confirmation is pending.");
-        if (command != null) acknowledge(api, command, version, "applying", "", new JSONObject(), false, Collections.emptySet());
+        if (command != null) acknowledge(api, command, version, "applying", "", new JSONObject(), false, Collections.emptySet(), new JSONObject());
         // Persist desired policy first. Android may terminate the process at any point.
         vault.data.put("policy", policy).put("version", version);
         if (body.has("apps")) {
@@ -142,17 +147,23 @@ public final class DeviceWorker extends Worker {
             if (refreshIcons) vault.data.put("fullSync", System.currentTimeMillis());
         }
         vault.save();
+        if (firstReport && command == null && !unlink) signal(c);
         PolicyEngine engine = new PolicyEngine(inventory, vault);
         ZonedDateTime selectedTime = now(policy);
         if (!localTime.getZone().equals(selectedTime.getZone())) seconds = inventory.usageSeconds(selectedTime);
-        if (unlink) { vault.data.put("recovering", true); vault.save(); FamilyGate.stop(c); }
+        if (unlink) {
+            vault.data.put("recovering", true); vault.save();
+            WebsiteVpn.stop(c, true);
+            FamilyGate.stop(c);
+        } else WebsiteVpn.install(c, vault);
         engine.apply(policy, selectedTime, seconds);
         if (!unlink) {
             recordLocal(c, vault, engine, selectedTime, seconds);
             if (enhanced && !inventory.gate())
                 engine.problem("permission_required", "Enhanced protection stopped on this device.");
         }
-        if (command != null) acknowledge(api, command, version, engine.status, engine.reason, engine.actual, unlink && engine.status.equals("applied"), engine.gated.keySet());
+        if (command != null) acknowledge(api, command, version, engine.status, engine.reason, engine.actual,
+            unlink && engine.status.equals("applied"), engine.gated.keySet(), WebsiteVpn.report(c, vault, new JSONObject()));
         if (unlink && engine.status.equals("applied")) finishRecovery(c, vault);
         else {
             if (engine.status.equals("applied")) vault.data.put("verifiedPolicy", policy);
@@ -164,6 +175,7 @@ public final class DeviceWorker extends Worker {
     }
 
     private static Result pauseCollection(Context c, Vault vault, DeviceApi api) throws Exception {
+        WebsiteVpn.stop(c, false);
         FamilyGate.stop(c);
         vault.data.put("status", "App and usage reporting paused. Allow parental-control notifications to resume."); vault.save();
         // Permit the guardian to unlink a device with notifications off. No inventory or
@@ -173,8 +185,11 @@ public final class DeviceWorker extends Worker {
         vault.data.put("syncSequence", sequence); vault.save();
         JSONObject caps = new JSONObject();
         for (String key : new String[]{"suspend","usage","schedules","web","kiosk","notifications","gate","filtered_browser"}) caps.put(key, false);
-        JSONObject snapshot = api.rpc("sync", new JSONObject().put("management_mode", "notification_permission_required")
+        JSONObject snapshot = api.rpc("sync", WebsiteVpn.report(c, vault, new JSONObject()).put("management_mode", "notification_permission_required")
             .put("sync_sequence", sequence).put("capabilities", caps).put("app_version", BuildConfig.VERSION_NAME));
+        boolean firstReport = snapshot.optBoolean("website_supported") && !vault.data.optBoolean("websiteReporting");
+        vault.data.put("websiteReporting", snapshot.optBoolean("website_supported")); vault.save();
+        if (firstReport && snapshot.isNull("command_id") && !snapshot.getBoolean("unlink")) signal(c);
         if (snapshot.getBoolean("unlink")) {
             vault.data.put("recovering", true); vault.save();
             restore(c, vault);
@@ -182,7 +197,8 @@ public final class DeviceWorker extends Worker {
             finishRecovery(c, vault);
         } else if (!snapshot.isNull("command_id")) {
             acknowledge(api, snapshot.getString("command_id"), snapshot.getInt("version"), "permission_required",
-                "Enable the visible parental-control notification on this device.", new JSONObject(), false, Collections.emptySet());
+                "Enable the visible parental-control notification on this device.", new JSONObject(), false, Collections.emptySet(),
+                WebsiteVpn.report(c, vault, new JSONObject()));
         }
         return Result.success();
     }
@@ -215,8 +231,9 @@ public final class DeviceWorker extends Worker {
         @NonNull @Override public Result doWork() { signal(getApplicationContext()); return Result.success(); }
     }
 
-    private static void acknowledge(DeviceApi api, String command, int version, String status, String reason, JSONObject actual, boolean cleanupVerified, Set<String> gated) throws Exception {
-        JSONObject receipt = new JSONObject().put("command_id", command).put("version", version)
+    private static void acknowledge(DeviceApi api, String command, int version, String status, String reason, JSONObject actual,
+                                    boolean cleanupVerified, Set<String> gated, JSONObject receipt) throws Exception {
+        receipt.put("command_id", command).put("version", version)
             .put("status", status).put("reason", reason).put("actual", actual)
             .put("gate_version", version).put("gated", new JSONArray(gated));
         if (cleanupVerified) {

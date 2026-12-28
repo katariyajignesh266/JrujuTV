@@ -30,7 +30,8 @@ public final class FamilyBrowser extends Activity {
             policy = vault.data.getJSONObject("policy");
             if (browser != null && browser.getUrl() != null && !DomainPolicy.permits(policy, browser.getUrl())) {
                 browser.stopLoading();
-                finish();
+                browser.loadUrl("about:blank");
+                message.setText(R.string.browser_blocked);
             }
         } catch (Exception unavailable) { finish(); }
     }
@@ -62,7 +63,8 @@ public final class FamilyBrowser extends Activity {
         go.setOnClickListener(v -> {
             String raw = address.getText().toString().trim();
             String url = DomainPolicy.normalize(raw.contains("://") ? raw : "https://" + raw);
-            if (url == null || !DomainPolicy.permits(policy, url)) { denied(); return; }
+            if (url == null) { denied(); return; }
+            if (!DomainPolicy.permits(policy, url)) { message.setText(R.string.browser_blocked); return; }
             browser.loadUrl(url);
         });
         browser = new WebView(this);
@@ -84,22 +86,27 @@ public final class FamilyBrowser extends Activity {
             }
             @Override public boolean shouldOverrideUrlLoading(WebView v, WebResourceRequest r) {
                 if (permitted(r)) return false;
-                if (r.isForMainFrame()) denied();
+                if (r.isForMainFrame()) denied(r.getUrl().toString());
                 return true;
             }
             @Override public WebResourceResponse shouldInterceptRequest(WebView v, WebResourceRequest r) {
                 if (permitted(r)) return null;
-                if (r.isForMainFrame()) runOnUiThread(FamilyBrowser.this::denied);
+                if (r.isForMainFrame()) runOnUiThread(() -> denied(r.getUrl().toString()));
                 return new WebResourceResponse("text/plain", "UTF-8", new ByteArrayInputStream(new byte[0]));
             }
             @Override public void onPageStarted(WebView v, String url, android.graphics.Bitmap icon) {
-                if (!DomainPolicy.permits(policy, url)) { v.stopLoading(); denied(); return; }
+                if ("about:blank".equals(url)) return;
+                if (!DomainPolicy.permits(policy, url)) { v.stopLoading(); denied(url); return; }
                 message.setText(getString(R.string.browser_host, android.net.Uri.parse(url).getHost()));
                 address.setText(url);
             }
         });
     }
     private void denied() { message.setText(R.string.browser_denied); }
+    private void denied(String url) {
+        if (DomainPolicy.normalize(url) != null && !DomainPolicy.permits(policy, url)) message.setText(R.string.browser_blocked);
+        else denied();
+    }
     @Override protected void onDestroy() {
         getSharedPreferences("enrollment", MODE_PRIVATE).unregisterOnSharedPreferenceChangeListener(changes);
         if (browser != null) {

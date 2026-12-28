@@ -355,12 +355,13 @@ try {
   await click('Grant additional time'); await click('Confirm'); await has('Access until');
   assert.ok(requests.some(r=>r.p_action==='grant_time' && r.p_body.package_name==='com.google.android.youtube' && r.p_body.minutes===15));
   await click('Website restrictions');
+  await page.waitForSelector('input[placeholder="example.com"]');
   await page.type('input[placeholder="example.com"]','example.com');
-  await click('Add domain');
-  await has('Remove example.com');
+  await click('Add');
+  await page.waitForSelector('[aria-label="Remove example.com"]');
   await click('Save website rules');
   await click('Confirm');
-  await has('Remove example.com');
+  await has('Website rules saved');
   assert.deepEqual(inventory[0].policy.web.domains,['example.com']);
   await click('Screen time'); await click('Set limit'); await click('Save screen time'); await click('Confirm');
   await has('remaining at last sync');
@@ -424,9 +425,9 @@ try {
   assert.equal(enhanced.requests[0].status,'temporary');
   await click('Website restrictions'); await has('JrujuTV Kids browser only');
   await page.type('input[placeholder="example.com"]','bücher.de');
-  await click('Add domain'); await has('Remove xn--bcher-kva.de');
+  await click('Add'); await page.waitForSelector('[aria-label="Remove xn--bcher-kva.de"]');
   await page.type('input[placeholder="example.com"]','xn--bcher-kva.de');
-  await click('Add domain'); await has('already listed');
+  await click('Add'); await has('already listed');
   await click('Device settings'); await has('Restriction screen running');
   await has('Download JrujuTV Kids 1.2.0 and view the update guide');
   await page.locator('input[maxlength="80"]').fill('Living room');
@@ -449,6 +450,61 @@ try {
   await click('Add schedule'); await page.click('fieldset:nth-of-type(2) input');
   await click('Save schedule'); await click('Confirm'); await has('16:00 – 17:00');
   await click('Pause'); await click('Confirm'); await has('Paused');
+  // New Kids on a Standard phone, no managed Chrome or Android WebView.
+  Object.assign(enhanced.device, { app_version: '1.3.0', website_state:'permission_required',
+    website_version:enhanced.device.version,website_observed_at:now });
+  enhanced.device.capabilities.filtered_browser = false;
+  enhanced.policy.web.domains = ['m.youtube.com'];
+  const reopenWeb = async () => {
+    await switchChild(0); await has('Alex phone app'); await switchChild(1); await has('Installed · Kids 1.3.0');
+    await click('Website restrictions'); await page.waitForSelector('section[aria-label="Website restrictions"] form');
+  };
+  const entry = 'input[placeholder="example.com"]';
+  await reopenWeb();
+  await has('Permission required'); await has('approve the local VPN');
+  await has('use youtube.com');
+  assert.deepEqual(enhanced.policy.web.domains,['m.youtube.com']);
+  await click('use youtube.com'); await has('Includes youtu.be');
+  await page.type(entry,'https://chatgpt.com/c/private-conversation?token=never-send');
+  await has('Block chatgpt.com and all its subdomains');
+  await click('Save website rules'); await click('Confirm'); await has('Website rules saved');
+  await page.waitForSelector('[aria-label="Remove chatgpt.com"]');
+  assert.deepEqual(enhanced.policy.web.domains,['chatgpt.com','youtube.com']);
+  assert.ok(!JSON.stringify(requests).includes('private-conversation'));
+  enhanced.device.website_state='active';
+  enhanced.commands[0].status='applied';
+  await reopenWeb(); await has('Synchronization pending');
+  assert.doesNotMatch(await body(), /Protection active|Restrictions applied/);
+  enhanced.device.website_version=enhanced.device.version;
+  await reopenWeb(); await has('Restrictions applied to Android DNS lookups');
+  await page.type('section[aria-label="Website restrictions"] input[type=search]','YOUTUBE');
+  assert.equal(await page.$('[aria-label="Remove chatgpt.com"]'),null);
+  await click('Remove youtube.com'); await click('Save website rules'); await click('Confirm');
+  await has('Website rules saved'); await has('Synchronization pending');
+  await page.waitForSelector(entry + ':enabled');
+  assert.deepEqual(enhanced.policy.web.domains,['chatgpt.com']);
+  assert.deepEqual(inventory[0].policy.web.domains,['example.com']);
+  await page.type(entry,'https://m.youtube.com/watch?v=another-secret');
+  await has('Block youtube.com and all its subdomains');
+  await click('Add'); await has('Includes youtu.be');
+  await page.select('section[aria-label="Website restrictions"] select','allowlist');
+  await has('An empty list blocks all covered sites');
+  for (const width of [320,390,768,1366]) {
+    await page.setViewport({width,height:850,isMobile:true,hasTouch:true,deviceScaleFactor:1});
+    assert.equal(await page.$eval('section[aria-label="Website restrictions"]',el=>el.scrollWidth<=el.clientWidth),true,'Website editor overflow at '+width);
+    if (process.env.JRUJU_DASHBOARD_PREVIEWS) await (await page.$('section[aria-label="Website restrictions"]'))
+      .screenshot({path:path.join(process.env.JRUJU_DASHBOARD_PREVIEWS,'web-'+width+'.png')});
+  }
+  await click('Save website rules');
+  await page.waitForFunction(()=>document.querySelector('dialog')?.innerText.includes('This can interrupt apps and sign-in'));
+  await click('Confirm');
+  await has('Website rules saved');
+  assert.deepEqual(enhanced.policy.web,{mode:'allowlist',domains:['chatgpt.com','youtube.com']});
+  assert.ok(!JSON.stringify(requests).includes('another-secret'));
+  enhanced.device.website_state='vpn_conflict';
+  await reopenWeb(); await has('Another VPN is in use');
+  assert.doesNotMatch(await body(), /Protection active|Restrictions applied/);
+  console.log('PASS Standard VPN setup, legacy expansion, paste, search, remove, allowlist, versioned reporting, private URL exclusion and responsive editor');
   await click('Device settings'); await click('Unlink device'); await click('Cancel');
   assert.ok(!requests.some(r=>r.p_action==='unlink'));
   await click('Unlink device'); await click('Confirm'); await has('Waiting for the phone to confirm');

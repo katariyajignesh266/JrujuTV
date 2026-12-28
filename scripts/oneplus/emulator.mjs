@@ -4,7 +4,7 @@ import { join } from 'node:path';
 import { setTimeout as delay } from 'node:timers/promises';
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
-const exe=join(process.env.LOCALAPPDATA,'Android','Sdk','platform-tools','adb.exe');
+const exe=join(process.env.ANDROID_HOME || join(process.env.LOCALAPPDATA,'Android','Sdk'),'platform-tools','adb.exe');
 const serial='emulator-5594';
 const adb=(...args)=>execFileSync(exe,['-s',serial,...args],{encoding:'utf8',timeout:90000,windowsHide:true});
 const shell=(...args)=>adb('shell',...args).trim();
@@ -18,19 +18,22 @@ const tap=async node=>{
   await delay(400);
 };
 export async function exerciseAndroid(control,savePolicy){
+  const standard=process.env.JTV_WEB_TEST==='standard';
   assert.ok(adb('emu','avd','name').split(/\s/)[0]==='OnePlusStageTest');
   assert.ok(/ranchu|goldfish/.test(shell('getprop','ro.hardware')));
   assert.equal(shell('getprop','sys.boot_completed'),'1');
   const fixture='com.jrujutv.fixture';
   assert.match(adb('install','-r','android-child/fixture/build/outputs/apk/debug/fixture-debug.apk'),/Success/);
-  assert.match(adb('install','-r','scratch/oneplus/JrujuTV-Test-1.2.0.apk'),/Success/);
-  assert.match(shell('dumpsys','package',pkg),/versionCode=3\s/);
+  assert.match(adb('install','-r','scratch/oneplus/JrujuTV-Test-1.3.0.apk'),/Success/);
+  assert.match(shell('dumpsys','package',pkg),/versionCode=4\s/);
   shell('wm','density','130');
   shell('input','keyevent','KEYCODE_WAKEUP');
   shell('wm','dismiss-keyguard');
   shell('pm','grant',pkg,'android.permission.POST_NOTIFICATIONS');
-  shell('appops','set',pkg,'GET_USAGE_STATS','allow');
-  shell('appops','set',pkg,'SYSTEM_ALERT_WINDOW','allow');
+  if(!standard){
+    shell('appops','set',pkg,'GET_USAGE_STATS','allow');
+    shell('appops','set',pkg,'SYSTEM_ALERT_WINDOW','allow');
+  }
   shell('am','start','-W','-n',pkg+'/com.jrujutv.kids.MainActivity');
   await delay(1500);
   let form=nodes(ui());
@@ -53,8 +56,14 @@ export async function exerciseAndroid(control,savePolicy){
   for(let i=0;i<24;i++){
     await delay(1200);
     const {devices}=await control({action:'devices'});
-    if(devices[0]?.capabilities.gate && devices[0]?.app_version==='1.2.0'){
+    if(devices[0]?.app_version==='1.3.0' && (standard || devices[0]?.capabilities.gate)){
       const d=devices[0];
+      if(standard){
+        assert.equal(d.management_mode,'standard');
+        assert.ok(!d.capabilities.gate && !d.capabilities.usage);
+        const {exerciseWeb}=await import('./web-emulator.mjs');
+        return exerciseWeb({d,control,savePolicy,shell,ui,tap,nodes,pkg});
+      }
       assert.equal(d.management_mode,'enhanced');
       assert.ok(d.capabilities.gate && !d.capabilities.suspend && d.capabilities.usage);
       assert.doesNotMatch(ui(),/Start Enhanced|Stop Enhanced|Stop sharing daily usage/);

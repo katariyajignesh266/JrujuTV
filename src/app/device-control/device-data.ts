@@ -10,6 +10,9 @@ export type Device = {
     profile_owner?: boolean; admin?: boolean; filtered_browser?: boolean;
   };
   gate_version?: number | null; gate_observed_at?: string | null;
+  website_state?: 'active' | 'inactive' | 'starting' | 'interrupted' | 'permission_required' |
+    'failed' | 'offline' | 'private_dns' | 'vpn_conflict' | null;
+  website_version?: number | null; website_observed_at?: string | null;
   app_version?: string | null; push_registered?: boolean; needs_sign_in?: boolean;
   version: number; state: 'active' | 'unlinking' | 'revoked';
 };

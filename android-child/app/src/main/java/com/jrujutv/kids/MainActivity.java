@@ -25,6 +25,8 @@ public final class MainActivity extends Activity {
     private boolean pairingVisible;
     private boolean manualPairing;
     private boolean visible;
+    private static final int VPN_APPROVAL = 82;
+    private String approvingDevice;
     private final Runnable updateStatus = () -> {
         if (visible && !working) render();
     };
@@ -39,6 +41,7 @@ public final class MainActivity extends Activity {
 
     @Override protected void onCreate(Bundle state) {
         super.onCreate(state);
+        if (state != null) approvingDevice = state.getString("approvingDevice");
         ScrollView scroll = new ScrollView(this);
         page = new LinearLayout(this);
         page.setOrientation(LinearLayout.VERTICAL);
@@ -237,9 +240,10 @@ public final class MainActivity extends Activity {
         else button("Sync device", () -> { if (!recovering && !Notice.show(this)) notificationSettings(); else { DeviceWorker.register(this); feedback("Sync queued."); } });
         if (!recovering) {
             button("Watch JrujuTV", () -> startActivity(new Intent(this, WatchActivity.class).putExtra("device", vault.data.optString("device"))));
+            website(vault);
             permissions(requested);
             if (!owner() && FamilyBrowser.available() && vault.data.has("policy"))
-                button("Open family browser · website rules apply here only", () -> open(new Intent(this, FamilyBrowser.class)));
+                button(getString(R.string.browser_link), () -> open(new Intent(this, FamilyBrowser.class)));
             JSONObject today = vault.data.optJSONObject("today");
             if (today != null && DeviceInventory.sharing(this, owner()) && DeviceInventory.hasUsageAccess(this)) {
                 long total = 0;
@@ -279,6 +283,68 @@ public final class MainActivity extends Activity {
         }
         button("Sign in again", () -> authDialog());
         button("Parent recovery", () -> recoveryDialog(recovering));
+    }
+    private void website(Vault vault) {
+        text(getString(R.string.website_title), 20).setAccessibilityHeading(true);
+        String status = WebsiteVpn.state(this, vault);
+        boolean running = WebsiteVpn.running(this, vault);
+        if (!Notice.enabled(this)) {
+            text(getString(R.string.website_notifications), 15);
+        } else if (!vault.data.has("policy")) {
+            text(getString(R.string.website_wait), 15);
+        } else if ("vpn_conflict".equals(status)) {
+            text(getString(R.string.website_conflict), 15);
+            button(getString(R.string.website_settings), () -> open(new Intent(Settings.ACTION_VPN_SETTINGS)));
+        } else if (running) {
+            int label = switch (status) {
+                case "active" -> R.string.website_active;
+                case "starting" -> R.string.website_starting;
+                case "private_dns" -> R.string.website_private;
+                default -> R.string.website_interrupted;
+            };
+            text(getString(label), 15);
+        } else {
+            if (visible && "interrupted".equals(status)) WebsiteVpn.resume(this, vault);
+            text(getString("failed".equals(status) ? R.string.website_failed : R.string.website_off), 15);
+            button(getString(R.string.website_setup), () -> new AlertDialog.Builder(this)
+                .setTitle(R.string.website_title).setMessage(R.string.website_disclosure)
+                .setNegativeButton(android.R.string.cancel, null)
+                .setPositiveButton(R.string.website_consent, (dialog, which) -> {
+                    approvingDevice = vault.data.optString("device");
+                    try {
+                        if (WebsiteVpn.conflict(this)) { feedback(getString(R.string.website_conflict)); return; }
+                        Intent ask = android.net.VpnService.prepare(this);
+                        if (ask != null) startActivityForResult(ask, VPN_APPROVAL);
+                        else approveVpn();
+                    } catch (RuntimeException unavailable) { feedback(getString(R.string.website_failed)); }
+                }).show());
+        }
+        if (WebsiteVpn.selected(this, vault)) {
+            button(getString(R.string.website_stop), () -> new AlertDialog.Builder(this)
+                .setMessage(R.string.website_stop_hint).setNegativeButton(android.R.string.cancel, null)
+                .setPositiveButton(R.string.website_stop, (dialog, which) -> { WebsiteVpn.disable(this); render(); }).show());
+        }
+    }
+    @Override protected void onSaveInstanceState(Bundle state) {
+        super.onSaveInstanceState(state);
+        state.putString("approvingDevice", approvingDevice);
+    }
+    @Override protected void onActivityResult(int request, int result, Intent data) {
+        super.onActivityResult(request, result, data);
+        if (request != VPN_APPROVAL) return;
+        if (result == RESULT_OK) approveVpn();
+        else { approvingDevice = null; DeviceWorker.signal(this); feedback(getString(R.string.website_off)); }
+    }
+    private void approveVpn() {
+        try {
+            Vault current = new Vault(this);
+            if (approvingDevice == null || !approvingDevice.equals(current.data.optString("device"))
+                || current.data.optBoolean("recovering") || !Notice.enabled(this)
+                || WebsiteVpn.conflict(this) || android.net.VpnService.prepare(this) != null) return;
+            WebsiteVpn.consent(this, current);
+            feedback(getString(R.string.website_starting));
+        } catch (Exception error) { feedback(getString(R.string.website_failed)); }
+        finally { approvingDevice = null; }
     }
     private String appName(String pkg) {
         try { return getPackageManager().getApplicationInfo(pkg, 0).loadLabel(getPackageManager()).toString(); }
@@ -332,7 +398,7 @@ public final class MainActivity extends Activity {
         EditText input = new EditText(this); input.setHint("Parent dashboard recovery code"); input.setInputType(129);
         new AlertDialog.Builder(this).setTitle(alreadyRecovering ? "Retry family recovery?" : "Restore access and unlink?")
             .setMessage(alreadyRecovering ? "Reconnect and renew the linked child sign-in if needed. Recovery stays available until the server confirms unlinking." :
-                "This removes JrujuTV app and Chrome restrictions, including offline. The server link will be revoked when connected.")
+                "This removes JrujuTV app, VPN and Chrome restrictions, including offline. The server link will be revoked when connected.")
             .setView(input).setNegativeButton("Cancel", null).setPositiveButton("Confirm recovery", (dialog, which) -> {
                 String recoveryCode = input.getText().toString();
                 run((v, api) -> {

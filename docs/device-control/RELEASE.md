@@ -1,5 +1,7 @@
 # Android release and update runbook
 
+For the **1.3.0 candidate (build 4)**, see the [website protection rollout](WEBSITE_PROTECTION.md). Complete migration 032, VPN disclosures and device testing first. Keep the existing approved artifact pinned until a new release is verified.
+
 The automatic Enhanced release is 1.2.0 (version code 3). Apply migration 030 after 029, install the updated dispatch schedule and deploy the matching guardian dashboard. Test an in-place upgrade from 1.1.0 with a previously active Enhanced link and a separate Standard link. Confirm permission prompts, visible protection, background updates, network recovery and guardian unlink. The staging package and unsigned production assembly are unsuitable for distribution.
 
 ## Distribution status on 23 December 2026

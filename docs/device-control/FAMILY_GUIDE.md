@@ -14,6 +14,7 @@ JrujuTV Kids 1.2.0 (build 3) supports pairing by code or QR. Look for `app-relea
 4. Help your child sign in and pair. After the link appears, open **Device settings**. Check the phone model, contact time, notification status and reported protection. Choose the right phone before changing any rules.
 5. For Enhanced, choose an eligible app and tap **Restrict**. To remove the manual rule, choose **Allow**. Select an app for a temporary rule or additional time. A timed exception starts on approval. A slow connection can shorten the time available. Check **Activity report** for access requests and device responses. Enable site notifications to receive supported parent alerts.
 6. Choose your time zone in **Screen time**, **Study mode** or **Bedtime mode**. Select the days a schedule starts. An end time earlier than the start continues past midnight. Scheduled rules add together. Leave school and essential apps outside the selection. **JrujuTV only mode** selectively restricts entertainment apps and leaves other apps available.
+7. For Kids 1.3 or later, complete the local VPN setup together. Open **Website restrictions** for the selected phone. Paste a domain or page, check the detected site and choose **Save website rules**. For an older rule like `m.youtube.com`, choose **use youtube.com** to cover the whole site. **Find a rule** only searches the list. To undo a block, remove the site and save. Check for a fresh protection report after each change. **Allow only listed domains** also limits apps and sign-in, and an empty allowlist blocks all covered names.
 
 ### For children
 
@@ -21,7 +22,7 @@ JrujuTV Kids 1.2.0 (build 3) supports pairing by code or QR. Look for `app-relea
 2. Standard shows the app list to your parent. If you both agree to screen time reports, allow **Usage Access**, return to Kids and choose **Share daily usage with my parent**. This shares daily time per app. Standard reminders leave apps available.
 3. For an Enhanced invitation, review daily time sharing and restriction reports together. Allow notifications, **Usage Access** and **Display over other apps**. Return from Settings to complete setup. A visible service starts automatically and checks the foreground app locally while unlocked. Rules update in the background. A parent can change rules or unlink the phone. Android still controls permissions and service availability.
 4. A family screen explains the reason and timing. Choose **Request access from my parent** or **Return to Home**. You can also ask in Kids. A request needs internet. Other rules can still apply when one ends.
-5. For family website rules, open the **family browser** in Kids. Other browsers and apps have their own connections. Some sites need cookies or scripts and may not work. Your messages, passwords, private files and browsing content are outside family reporting.
+5. In Kids 1.3 or later, with your parent, open **Website protection → Set up website protection**. Read the notice, choose **Allow local VPN** and approve Android’s request. This works with Standard or Enhanced. You can disconnect in Kids or Android Settings. Only one VPN can run in your profile. The local filter checks website names in apps and browsers using Android DNS. Your parent sees protection status. Browsing history and page contents stay private. Separate secure DNS and existing pages can bypass a change. The **family browser** checks addresses directly even without the VPN. Other browsers may show a network error for blocked sites.
 
 ### Understand the report and recover
 
@@ -60,7 +61,9 @@ JrujuTV Kids 1.2.0 (બિલ્ડ 3)માં કોડ લખીને અથ
 1. વાલી સાથે Kids ખોલો. બાળકનું યુઝરનેમ, પાસવર્ડ અને પેરિંગ કોડ નાખો અથવા **Scan pairing QR** દબાવો. સ્કૅન ન થાય તો કોડ લખો. વાલીની મંજૂરીથી સૂચના ચાલુ કરી **Link device** દબાવો.
 2. Standard માં વાલીને ઍપની યાદી દેખાય છે. રોજનો વપરાશ શેર કરવા બંને સંમત હો તો **Usage Access** આપો અને Kids માં **Share daily usage with my parent** પસંદ કરો. Standard માં યાદ અપાવતી સૂચના આવે છે, ઍપ બંધ થતી નથી.
 3. Enhanced પેરિંગમાં વાલી સાથે રોજનો વપરાશ અને પ્રતિબંધના રિપોર્ટ વિશે વાંચો. Notifications, **Usage Access** અને **Display over other apps** ની પરવાનગી આપો. Settings માંથી પાછા આવતાં સુરક્ષા આપમેળે શરૂ થાય છે. સૂચના દેખાય છે અને ફોન અનલૉક હોય ત્યારે ખુલ્લી ઍપનું નામ ફોન પર તપાસાય છે. વાલી નિયમ બદલી શકે છે અથવા ફોન અનલિંક કરી શકે છે. પરવાનગી અને સેવા પર Android નું નિયંત્રણ રહે છે.
-4. સ્ક્રીન પર કારણ અને સમય જુઓ. **પેરેન્ટની મંજૂરી માગો** અથવા **હોમ સ્ક્રીન પર જાઓ** પસંદ કરો. વિનંતી મોકલવા ઇન્ટરનેટ જરૂરી છે. વેબસાઇટના નિયમો ફક્ત Kids ના પરિવાર બ્રાઉઝરમાં લાગુ પડે છે. મેસેજ, પાસવર્ડ, ખાનગી ફાઇલો કે વેબપેજની સામગ્રી વાલીને મોકલાતી નથી.
+4. સ્ક્રીન પર કારણ અને સમય જુઓ. **પેરેન્ટની મંજૂરી માગો** અથવા **હોમ સ્ક્રીન પર જાઓ** પસંદ કરો. વિનંતી મોકલવા ઇન્ટરનેટ જરૂરી છે. મેસેજ, પાસવર્ડ, ખાનગી ફાઇલો કે વેબપેજની સામગ્રી વાલીને મોકલાતી નથી.
+5. Kids 1.3 કે પછીના વર્ઝનમાં વાલી સાથે **વેબસાઇટ સુરક્ષા → વેબસાઇટ સુરક્ષા સેટ કરો** પસંદ કરો. માહિતી વાંચો, **સ્થાનિક VPN મંજૂર કરો** અને Android ની પરવાનગી આપો. એક સમયે એક VPN ચાલી શકે છે. Standard અને Enhanced માં Android DNS વાપરતાં બ્રાઉઝર અને ઍપ પર નિયમો લાગુ થાય છે. અલગ સુરક્ષિત DNS અને પહેલેથી ખૂલેલા પેજ નિયમો ટાળી શકે છે. Kids અથવા Android સેટિંગ્સમાં VPN બંધ કરી શકાય છે. વાલી સુરક્ષાની સ્થિતિ જોઈ શકે છે.
+6. વાલી **Website restrictions** માં લિંક પેસ્ટ કરે, દેખાતું નામ તપાસે અને **Save website rules** દબાવે. બ્લૉક હટાવવા સાઇટ કાઢીને ફરી સેવ કરો. **Find a rule** ફક્ત શોધવા માટે છે. માત્ર પસંદ કરેલી સાઇટ મંજૂર કરવાથી બીજી ઍપ અને સાઇન-ઇન અટકી શકે છે.
 
 ### સ્થિતિ અને રિકવરી
 

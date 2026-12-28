@@ -2,7 +2,7 @@
 
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
+import { lazy, Suspense, useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import { ArrowRight, Clock3, History, ListFilter, LockKeyhole, Moon,
   Plus, RefreshCw, Settings2, ShieldCheck, Smartphone, Sun, Timer, X } from 'lucide-react';
 import { FamilyAvatar } from '@/components/shared/FamilyAvatar';
@@ -14,7 +14,11 @@ import { useAuthStore } from '@/store/authStore';
 import { commandLabel, deviceRequest, protection, when, type Child, type Dashboard, type Device, type Policy } from './device-data';
 import { PairDevice } from './PairDevice';
 import { ApplicationPanel, ActivityPanel, PolicyPanel, SettingsPanel } from './DevicePanels';
+import { websiteReport } from './website-report';
 import styles from './DeviceControl.module.css';
+
+// Load the public suffix data only when a parent opens this editor.
+const WebsiteRestrictions = lazy(() => import('./WebsiteRestrictions'));
 
 export type Section = 'Manage apps' | 'Website restrictions' | 'Screen time' | 'Study mode' | 'Bedtime mode' | 'JrujuTV only mode' | 'Activity report' | 'Device settings';
 const sections = [
@@ -187,6 +191,7 @@ function DeviceView({ childId, deviceId, revision, refreshAll, offline }: {
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState('');
   const [failure, setFailure] = useState('');
+  const [savedWebVersion, setSavedWebVersion] = useState<number>();
   const [now, setNow] = useState(Date.now);
   const latest = data?.commands.find(command => command.version === data.device.version);
   const awaitingReceipt = latest && ['pending', 'dispatched', 'applying', 'offline'].includes(latest.status);
@@ -210,7 +215,10 @@ function DeviceView({ childId, deviceId, revision, refreshAll, offline }: {
     setBusy(true); setFailure(''); setMessage('');
     try {
       await deviceRequest(action, childId, deviceId, body);
-      setMessage(action === 'erase' ? 'Unlinked cloud record deleted.' : action === 'rename' ? 'Device nickname saved.' : 'Request saved. Check command history for the device response.');
+      if (section === 'Website restrictions' && action === 'policy') setSavedWebVersion(data?.device.version);
+      setMessage(action === 'erase' ? 'Unlinked cloud record deleted.' : action === 'rename' ? 'Device nickname saved.' :
+        section === 'Website restrictions' && action === 'policy' ? 'Website rules saved. The phone will sync automatically.' :
+        'Request saved. Check command history for the device response.');
       refreshAll();
     } catch (cause) {
       setFailure(cause instanceof Error ? cause.message : 'The update could not be saved.');
@@ -228,11 +236,12 @@ function DeviceView({ childId, deviceId, revision, refreshAll, offline }: {
   const lastSeen = when(device.last_seen);
   const { managed, enhanced, paused, currentGate, label } = protection(device);
   const caps = device.capabilities;
+  // A successful save invalidates the old version even before the next read returns.
+  const webRefreshing = device.version === savedWebVersion;
+  const webReport = websiteReport(data, now, offline || Boolean(error), webRefreshing);
   const current = latest;
   const pending = data.requests.filter(r => r.status === 'pending').length;
   const disabled: Partial<Record<Section, string>> = {
-    'Website restrictions': !caps.web && !caps.filtered_browser && policy.web.mode === 'blocklist' && !policy.web.domains.length
-      ? 'Requires the Kids browser or managed Chrome' : undefined,
     'Screen time': !caps.usage && !Object.keys(policy.limits).length ? 'Allow Usage Access on the phone' : undefined,
     'Study mode': !caps.schedules && !policy.schedules.some(s => s.name === 'Study') ? 'Check notifications in Kids' : undefined,
     'Bedtime mode': !caps.schedules && !policy.schedules.some(s => s.name === 'Bedtime') ? 'Check notifications in Kids' : undefined,
@@ -254,7 +263,7 @@ function DeviceView({ childId, deviceId, revision, refreshAll, offline }: {
       </dl>
       <div className={styles.statusLine}><span><Clock3 size={14} /> Last contact {lastSeen}</span>
         {device.app_version && <span>Installed · Kids {device.app_version}</span>}
-        {device.app_version !== kidsRelease.versionName && <Link className={styles.guideLink} href={ROUTES.kidsDownload}>
+        {kidsRelease.versionName.localeCompare(device.app_version || '0', 'en', { numeric: true }) > 0 && <Link className={styles.guideLink} href={ROUTES.kidsDownload}>
           Download Kids {kidsRelease.version}
         </Link>}
         <button disabled={!active || busy || offline} onClick={() => mutate('sync', {expected_version: device.version})}><RefreshCw size={15} /> Sync device</button></div>
@@ -269,8 +278,12 @@ function DeviceView({ childId, deviceId, revision, refreshAll, offline }: {
     </section>
     <nav className={styles.sections} aria-label="Device actions">{sections.map(([name, Icon]) => {
       const reason = disabled[name] || (!active && !['Device settings', 'Activity report', 'Manage apps'].includes(name) ? 'Device is being unlinked' : '');
-      return <button key={name} aria-pressed={section === name} disabled={Boolean(reason)} onClick={() => setSection(name)} title={reason || undefined}>
-        <Icon size={19} /><span>{name}{reason && <small>{reason}</small>}</span></button>;
+      const showWebStatus = name === 'Website restrictions' && active && Boolean(device.website_state);
+      return <button key={name} aria-pressed={section === name} disabled={Boolean(reason)} onClick={() => setSection(name)} title={reason || undefined}
+        aria-label={showWebStatus ? name : undefined} aria-describedby={showWebStatus ? 'web-status-summary' : undefined}>
+        <Icon size={19} /><span>{name}{reason && <small>{reason}</small>}
+          {showWebStatus && <small id="web-status-summary">{webReport.title}</small>}
+        </span></button>;
     })}</nav>
     {message && <p className={styles.notice} role="status">{message}</p>}
     {failure && <p className={styles.notice} role="alert">{failure}
@@ -281,6 +294,9 @@ function DeviceView({ childId, deviceId, revision, refreshAll, offline }: {
         section === 'Activity report' ? <ActivityPanel data={data} request={setConfirm} /> :
         section === 'Device settings' ? <SettingsPanel key={device.name} device={device} request={setConfirm} busy={busy || offline} /> :
         !active ? <p>This device cannot accept new rules.</p> : disabled[section] ? <p>{disabled[section]}</p> :
+        section === 'Website restrictions' ? <Suspense fallback={<Skeleton />}>
+          <WebsiteRestrictions key={device.version} data={data} report={webReport} busy={busy || offline || webRefreshing} confirmPolicy={confirmPolicy} />
+        </Suspense> :
           <PolicyPanel key={section + '-' + device.version} section={section} data={data} confirmPolicy={confirmPolicy} />}
     </section>
     {confirm && <Modal title={confirm.title} close={() => { if (!busy) setConfirm(null); }}>

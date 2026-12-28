@@ -52,7 +52,8 @@ final class PolicyEngine {
             }
             JSONObject web = policy.optJSONObject("web");
             if (web != null && ("allowlist".equals(web.optString("mode")) || web.getJSONArray("domains").length() > 0)
-                && !FamilyBrowser.available()) problem("unsupported", "Install or enable Android System WebView to use the family browser.");
+                && !FamilyBrowser.available() && !WebsiteVpn.running(inventory.context, vault))
+                problem("unsupported", "Set up website protection or enable Android System WebView to use the family browser.");
         }
         for (String pkg : inventory.apps.keySet()) {
             try { actual.put(pkg, inventory.suspended(pkg)); } catch (PackageManager.NameNotFoundException ignored) { }

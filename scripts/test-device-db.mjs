@@ -26,16 +26,16 @@ export async function createDeviceTestDatabase({ testUpgrade = false } = {}) {
     for (const migration of ['001_auth_schema', '002_fix_auth_hook', '013_push_subscriptions', '027_device_control', '028_device_notifications']) {
       await db.exec(await readFile('supabase/migrations/' + migration + '.sql', 'utf8'));
     }
-    const upgrade = await readFile('supabase/migrations/029_family_protection.sql', 'utf8');
-    if (testUpgrade) {
-      const [before, after] = (await readFile('supabase/tests/device_upgrade.sql', 'utf8')).split('-- APPLY MIGRATION 029 HERE');
-      if (!after) throw new Error('Missing upgrade migration marker');
-      await db.exec(before + upgrade + after);
-      console.log('PASS device_upgrade');
+    for (const migration of ['029_family_protection', '030_enhanced_auto_sync', '031_device_sync_recovery', '032_website_protection']) {
+      const upgrade = await readFile('supabase/migrations/' + migration + '.sql', 'utf8');
+      if (testUpgrade && (migration.startsWith('029') || migration.startsWith('032'))) {
+        const [before, after] = (await readFile('supabase/tests/device_upgrade.sql', 'utf8')).split('-- APPLY MIGRATION HERE');
+        if (!after) throw new Error('Missing upgrade migration marker');
+        await db.exec(before + upgrade + after);
+        console.log('PASS device_upgrade', migration);
+      }
+      await db.exec(upgrade);
     }
-    await db.exec(upgrade);
-    await db.exec(await readFile('supabase/migrations/030_enhanced_auto_sync.sql', 'utf8'));
-    await db.exec(await readFile('supabase/migrations/031_device_sync_recovery.sql', 'utf8'));
     return db;
   } catch (error) {
     await db.close();
@@ -46,7 +46,7 @@ export async function createDeviceTestDatabase({ testUpgrade = false } = {}) {
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   const db = await createDeviceTestDatabase({ testUpgrade: true });
   try {
-    for (const name of ['device_control', 'device_notifications', 'family_protection', 'enhanced_auto_sync', 'device_sync_recovery']) {
+    for (const name of ['device_control', 'device_notifications', 'family_protection', 'enhanced_auto_sync', 'device_sync_recovery', 'website_protection']) {
       await db.exec(await readFile('supabase/tests/' + name + '.sql', 'utf8'));
       console.log('PASS', name);
     }

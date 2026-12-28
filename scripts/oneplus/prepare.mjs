@@ -37,13 +37,13 @@ assert.doesNotMatch(manifest,/DEVICE_ADMIN|\.GuardianAdmin|\.WatchActivity|\.Pro
 assert.match(manifest,/\.DeviceEvents/);
 assert.match(manifest,/networkSecurityConfig=/);
 save('src/main/AndroidManifest.xml',manifest);
-for(const name of ['ChromeRules','DeviceApi','DeviceEvents','DeviceInventory','DeviceWorker','DomainPolicy','EnhancedSync','FamilyBrowser','FamilyGate','FamilyRules','GuardianAdmin','MainActivity','Notice','Pairing','PolicyEngine','TimeRules','Vault']) {
+for(const name of ['ChromeRules','DeviceApi','DeviceEvents','DeviceInventory','DeviceWorker','DnsPackets','DnsQuestion','NetworkDns','WebsiteVpn','DomainPolicy','EnhancedSync','FamilyBrowser','FamilyGate','FamilyRules','GuardianAdmin','MainActivity','Notice','Pairing','PolicyEngine','TimeRules','Vault']) {
   let code=read(join(src,java,name+'.java'));
   if(name==='MainActivity'){
     code=code.replace(/ *button\("Check for updates"[\s\S]*?ReleaseCheck\.SITE \+ "\/download"\)\)\)\);/,'')
       .replace(/ *button\("Watch JrujuTV"[^\n]*/,'')
       .replace('TextView title = text("JrujuTV Kids", 30);',
-        'TextView title = text("JrujuTV Test · 1.2.0", 26);\n        text(t("Local Wi-Fi test only. Use the test login from the computer. Only Chrome, YouTube, Instagram and eligible games are included.", "ફક્ત સ્થાનિક Wi-Fi પરીક્ષણ. કમ્પ્યુટરમાં દેખાતું ટેસ્ટ લોગિન જ વાપરો. Chrome, YouTube, Instagram અને યોગ્ય ગેમનો જ સમાવેશ થાય છે."), 15);')
+        'TextView title = text("JrujuTV Test · 1.3.0", 26);\n        text(t("Local Wi-Fi test only. Use the test login from the computer. Only Chrome, YouTube, Instagram and eligible games are included.", "ફક્ત સ્થાનિક Wi-Fi પરીક્ષણ. કમ્પ્યુટરમાં દેખાતું ટેસ્ટ લોગિન જ વાપરો. Chrome, YouTube, Instagram અને યોગ્ય ગેમનો જ સમાવેશ થાય છે."), 15);')
       .replace('No reset or computer is needed.', 'Keep the local test server running.')
       .replace('રીસેટ કે કમ્પ્યુટરની જરૂર નથી.', 'સ્થાનિક ટેસ્ટ સર્વર ચાલુ રાખો.')
       .replace('if (!consent.isChecked() || child.isEmpty()', 'if (!"oneplus".equals(child)) { feedback("Use the local test login only."); return; }\n            if (!consent.isChecked() || child.isEmpty()');
@@ -61,7 +61,7 @@ for(const name of ['ChromeRules','DeviceApi','DeviceEvents','DeviceInventory','D
   save('src/main/'+java+'/'+name+'.java',code);
 }
 const prod=read('android-child/app/build.gradle');
-assert.ok(prod.includes("versionName '1.2.0'") && prod.includes('versionCode 3'));
+assert.ok(prod.includes("versionName '1.3.0'") && prod.includes('versionCode 4'));
 const dependencies = prod.split('\n').filter(line=>/^    implementation '(com.google.android.gms:play-services-code-scanner|androidx.work:work-runtime):/.test(line));
 assert.equal(dependencies.length,2);
 save('settings.gradle',read('android-child/settings.gradle').split('rootProject.name')[0]+"rootProject.name='OnePlusStage'\n");
@@ -69,7 +69,7 @@ save('gradle.properties','android.useAndroidX=true\norg.gradle.jvmargs=-Xmx1536m
 save('build.gradle',[
   "plugins { id 'com.android.application' version '8.11.1' }",
   "android { namespace 'com.jrujutv.kids'; compileSdk 36",
-  "    defaultConfig { applicationId 'com.jrujutv.kids.staging'; minSdk 28; targetSdk 36; versionName '1.2.0'; versionCode 3",
+  "    defaultConfig { applicationId 'com.jrujutv.kids.staging'; minSdk 28; targetSdk 36; versionName '1.3.0'; versionCode 4",
   "        buildConfigField 'String', 'SUPABASE_URL', '\"https://"+addr+":48631\"'",
   "        buildConfigField 'String', 'SUPABASE_KEY', '\"local-oneplus-stage\"'",
   "    }",

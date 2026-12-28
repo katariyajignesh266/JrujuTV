@@ -23,6 +23,7 @@
     "react": "^19.0.0",
     "react-dom": "^19.0.0",
     "tailwind-merge": "^2.4.0",
+    "tldts": "^7.6.10",
     "zustand": "^4.5.4"
   },
   "devDependencies": {

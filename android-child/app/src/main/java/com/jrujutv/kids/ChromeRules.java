@@ -14,6 +14,7 @@ final class ChromeRules {
         boolean allowlist = rule != null && "allowlist".equals(rule.optString("mode"));
         JSONArray domains = rule == null ? new JSONArray() : rule.optJSONArray("domains");
         if (domains == null) domains = new JSONArray();
+        domains = new JSONArray(DomainPolicy.expanded(domains));
         boolean required = allowlist || domains.length() > 0;
         if (!required && !vault.data.has("chromeOwned")) return;
         if (!inventory.web) {

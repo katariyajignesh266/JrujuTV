@@ -9,12 +9,13 @@ import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.atomic.AtomicBoolean;
 
-/** Runs only for the visible Enhanced service. Keep network waits off the app
- * transition thread, and never build a queue of probes while offline. */
+/** The visible app gate owns the probe when both services run. The website
+ * service also covers Standard links without usage access or overlays. */
 final class EnhancedSync implements AutoCloseable {
     private static final long PROBE_MS = 10_000L;
     private static final long REPORT_MS = 5 * 60_000L;
     private final Context context;
+    private final boolean website;
     private final ExecutorService io = Executors.newSingleThreadExecutor();
     private final AtomicBoolean busy = new AtomicBoolean();
     private final AtomicBoolean wake = new AtomicBoolean();
@@ -29,7 +30,9 @@ final class EnhancedSync implements AutoCloseable {
     volatile long boundary = Long.MAX_VALUE;
     private long backoff;
 
-    EnhancedSync(Context c) {
+    EnhancedSync(Context c) { this(c, false); }
+    EnhancedSync(Context c, boolean website) {
+        this.website = website;
         context = c.getApplicationContext();
         network = c.getSystemService(ConnectivityManager.class);
         try { network.registerDefaultNetworkCallback(changes); }
@@ -37,6 +40,7 @@ final class EnhancedSync implements AutoCloseable {
     }
 
     void tick(boolean awake, long wallTime) {
+        if (website && FamilyGate.ready(context)) return;
         if (awake && !wasAwake) wake.set(true);
         wasAwake = awake;
         long elapsed = SystemClock.elapsedRealtime();
@@ -47,9 +51,11 @@ final class EnhancedSync implements AutoCloseable {
         io.execute(() -> {
             try {
                 synchronized (DeviceWorker.LOCK) {
-                    if (closed || !FamilyGate.ready(context)) return;
+                    if (closed) return;
+                    boolean gate = FamilyGate.ready(context);
+                    if ((website && gate) || (!website && !gate)) return;
                     Vault vault = new Vault(context);
-                    if (!FamilyGate.configured(vault)) return;
+                    if (website ? !WebsiteVpn.running(context, vault) : !FamilyGate.configured(vault)) return;
                     boolean probe = vault.data.optBoolean("checkin");
                     if (due || elapsed >= report || !probe || new DeviceApi(vault)
                             .rpc("checkin", new JSONObject()).getInt("version") > vault.data.optInt("version", -1)) {
