@@ -6,7 +6,7 @@ import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
-import { checkedRelease, mutableReleaseVersion, packageName, repository, signerSha256 } from '../src/constants/kidsArtifact.ts';
+import { checkedRelease, mutableBuild, packageName, repository, signerSha256 } from '../src/constants/kidsArtifact.ts';
 
 const manifest = new URL('../src/constants/kidsArtifact.json', import.meta.url);
 const mime = 'application/vnd.android.package-archive';
@@ -101,7 +101,7 @@ async function main([action, file, flag, extra]) {
   const details = await inspect(file);
   const candidate = {
     ...details, version: details.versionName, stable: true,
-    immutable: details.versionName !== mutableReleaseVersion, managedTested: Boolean(flag),
+    immutable: !mutableBuild(details.versionName), managedTested: Boolean(flag),
   };
   const release = checkedRelease(candidate);
   const same = release.versionCode === current.versionCode && release.sha256 === current.sha256;

@@ -1,19 +1,19 @@
 # Android release and update runbook
 
-For the **1.3.0 candidate (build 4)**, see the [website protection rollout](WEBSITE_PROTECTION.md). Complete migration 032, VPN disclosures and device testing first. Keep the existing approved artifact pinned until a new release is verified.
+The signed **1.3.0 release (build 4)** adds [website protection](WEBSITE_PROTECTION.md). Apply migration 032 after 031. Existing installations should use an in-place update. The local VPN requires separate consent.
 
-The automatic Enhanced release is 1.2.0 (version code 3). Apply migration 030 after 029, install the updated dispatch schedule and deploy the matching guardian dashboard. Test an in-place upgrade from 1.1.0 with a previously active Enhanced link and a separate Standard link. Confirm permission prompts, visible protection, background updates, network recovery and guardian unlink. The staging package and unsigned production assembly are unsuitable for distribution.
+Automatic Enhanced setup was introduced in 1.2.0 (version code 3). Apply migration 030 after 029, install the updated dispatch schedule and deploy the matching guardian dashboard. Test an in-place upgrade from 1.2.0 with a previously active Enhanced link and a separate Standard link. Confirm permission prompts, visible protection, background updates, network recovery and guardian unlink. The staging package and unsigned production assembly are unsuitable for distribution.
 
-## Distribution status on 23 December 2026
+## Distribution status on 28 December 2026
 
-The [public GitHub asset](https://github.com/katariyajignesh266/JrujuTV/releases/download/v1.2.0/app-release.apk) is the signed **1.2.0** release. GitHub reported `prerelease=false` and `immutable=false`. The release verifier accepts this exact build and digest for personal phones. Managed enrollment stays disabled. Future stable releases still require immutable tags.
+The [public GitHub asset](https://github.com/katariyajignesh266/JrujuTV/releases/download/v1.3.0/app-release.apk) is the signed **1.3.0** release. GitHub reported `prerelease=false` and `immutable=false`. The release verifier accepts this exact build and digest for personal phones. Managed enrollment stays disabled. Future stable releases still require immutable tags.
 
 | Verified with GitHub’s public API, Android SDK tools and a direct HTTPS download | Result |
 |---|---|
-| Android package, version name, code | `com.jrujutv.kids`, 1.2.0, 3 |
+| Android package, version name, code | `com.jrujutv.kids`, 1.3.0, 4 |
 | Minimum and target Android SDK | 28 (Android 9), 36 |
-| Asset size | 9,470,890 bytes |
-| APK SHA-256 | `f7af0e712027827192521f95058db492dd897d34d469dc3633a655a2d18a439a` |
+| Asset size | 9,516,486 bytes |
+| APK SHA-256 | `2bde6fa3da62a77d725a1ee204df031ada0d2e0b7bfd4780af51516b08d07604` |
 | Signing certificate SHA-256 | `63f06a110989de882b7ebbb345ff2adc66c174f0ad8f13c3aa5f3ccdbe2ef792` |
 | Android verification | One signer, APK Signature Scheme v2, no debug flag |
 | HTTPS delivery | Public GitHub asset redirect to `release-assets.githubusercontent.com`, status 200, MIME `application/vnd.android.package-archive` |
@@ -71,4 +71,4 @@ The QR contains a version-specific download URL, URL-safe base64 of the 32-byte 
 
 [Android developer verification](https://developer.android.com/developer-verification) started for participating stores on certified devices in Brazil, Indonesia, Singapore and Thailand on 30 September 2026, with wider rollout planned from 2027. Confirm current country, channel and account eligibility before distribution. Direct APK hosting does not confer Android or Play approval. A full Android Developer Console registration has a US$25 fee. Limited distribution is free for eligible users with a cap of 50 devices. See the [verification FAQ](https://developer.android.com/developer-verification/guides/faq). Review [Google Play monitoring requirements](https://support.google.com/googleplay/android-developer/answer/12955211) and foreground service declarations separately if targeting Play.
 
-GitHub serves the APK bytes. One 1.2.0 download per device uses about 9.47 MB, 94.7 MB, 947 MB and 9.47 GB for 1, 10, 100 and 1,000 devices respectively. Retries, updates and larger APKs increase that traffic. The website has no per-request dependency on GitHub’s API. The release audit uses it only when an operator runs the check.
+GitHub serves the APK bytes. One 1.3.0 download per device uses about 9.52 MB, 95.2 MB, 952 MB and 9.52 GB for 1, 10, 100 and 1,000 devices respectively. Retries, updates and larger APKs increase that traffic. The website has no per-request dependency on GitHub’s API. The release audit uses it only when an operator runs the check.

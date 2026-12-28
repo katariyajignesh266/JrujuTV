@@ -4,10 +4,16 @@ export const packageName = 'com.jrujutv.kids';
 export const repository = 'katariyajignesh266/JrujuTV';
 const releases = `https://github.com/${repository}/releases`;
 const previewSha256 = 'c694da125b88db00f169cf4ec584bd976d730c1ce95b768868b88dfd5bc73d54';
-// GitHub published this specific signed build without release immutability.
-// Pin its exact bytes for personal devices. Other stable releases must be immutable.
-export const mutableReleaseVersion = '1.2.0';
-const mutableSha256 = 'f7af0e712027827192521f95058db492dd897d34d469dc3633a655a2d18a439a';
+// These GitHub releases were published without immutability. Only the exact
+// verified builds are eligible for personal devices, including on rollback.
+const mutableBuilds = [
+  { version: '1.2.0', versionCode: 3, sizeBytes: 9470890, sha256: 'f7af0e712027827192521f95058db492dd897d34d469dc3633a655a2d18a439a' },
+  { version: '1.3.0', versionCode: 4, sizeBytes: 9516486, sha256: '2bde6fa3da62a77d725a1ee204df031ada0d2e0b7bfd4780af51516b08d07604' },
+] as const;
+
+export function mutableBuild(version: string) {
+  return mutableBuilds.find(build => build.version === version);
+}
 
 type Artifact = {
   packageName: string; version: string; versionName: string; versionCode: number;
@@ -21,11 +27,11 @@ export function checkedRelease(artifact: Artifact) {
   const legacy = version === '1.0.0' && versionName === '1.0' && versionCode === 1 &&
     sha256 === previewSha256 &&
     sizeBytes === 8511672 && stable === false && immutable === false && managedTested === false;
-  const pinned = version === mutableReleaseVersion;
+  const pinned = mutableBuild(version);
   const validHosting = pinned
-    ? versionCode === 3 && sizeBytes === 9470890 && sha256 === mutableSha256 &&
+    ? versionCode === pinned.versionCode && sizeBytes === pinned.sizeBytes && sha256 === pinned.sha256 &&
       immutable === false && managedTested === false
-    : immutable === true && sha256 !== mutableSha256;
+    : immutable === true && !mutableBuilds.some(build => build.sha256 === sha256);
   if (artifact.packageName !== packageName || certificateSha256 !== signerSha256 ||
       minSdk !== 28 || !Number.isSafeInteger(sizeBytes) || sizeBytes <= 0 ||
       !Number.isSafeInteger(versionCode) || typeof version !== 'string' ||

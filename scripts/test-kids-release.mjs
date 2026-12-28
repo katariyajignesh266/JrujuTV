@@ -17,30 +17,39 @@ test('APK and Android App Links use one signing identity', async () => {
   const [statement] = JSON.parse(await read('public/.well-known/assetlinks.json'));
   assert.equal(statement.target.package_name, release.packageName);
   assert.deepEqual(statement.target.sha256_cert_fingerprints, [signerSha256.toUpperCase().match(/../g).join(':')]);
-  assert.equal(release.apkUrl, 'https://github.com/katariyajignesh266/JrujuTV/releases/download/v1.2.0/app-release.apk');
-  assert.equal(release.versionName, '1.2.0');
-  assert.equal(release.versionCode, 3);
-  assert.equal(release.sizeBytes, 9470890);
+  assert.equal(release.apkUrl, 'https://github.com/katariyajignesh266/JrujuTV/releases/download/v1.3.0/app-release.apk');
+  assert.equal(release.versionName, '1.3.0');
+  assert.equal(release.versionCode, 4);
+  assert.equal(release.sizeBytes, 9516486);
   assert.equal(release.size, '9.5 MB');
-  assert.equal(release.sha256, 'f7af0e712027827192521f95058db492dd897d34d469dc3633a655a2d18a439a');
+  assert.equal(release.sha256, '2bde6fa3da62a77d725a1ee204df031ada0d2e0b7bfd4780af51516b08d07604');
   assert.equal(release.stable, true);
   assert.equal(release.immutable, false);
   assert.equal(release.managedReady, false);
   assert.equal(provisioningQr(pin, session), null);
 });
 
-test('Only the verified v1.2.0 build may use the mutable stable asset', () => {
-  for (const invalid of [{ sha256: 'a'.repeat(64) }, { versionCode: 4 }, { sizeBytes: 9470891 },
-    { stable: false }, { immutable: true }, { managedTested: true }, { versionName: '1.2.1' },
-    { version: '1.2.1', versionName: '1.2.1' }]) {
+test('The v1.3.0 tag only accepts the verified signed asset', () => {
+  for (const invalid of [{ sha256: 'a'.repeat(64) }, { versionCode: 3 }, { sizeBytes: 9516487 },
+    { stable: false }, { immutable: true }, { managedTested: true }, { versionName: '1.3.1' },
+    { version: '1.3.1', versionName: '1.3.1' }]) {
     assert.throws(() => checkedRelease({ ...pin, ...invalid }));
   }
   const release = checkedRelease({ ...pin, fileName: 'other.apk', apkUrl: 'https://example.invalid/' });
   const asset = { name: 'app-release.apk', state: 'uploaded', content_type: 'application/vnd.android.package-archive',
     browser_download_url: checkedRelease(pin).apkUrl, size: pin.sizeBytes, digest: 'sha256:' + pin.sha256 };
-  const meta = { tag_name: 'v1.2.0', draft: false, prerelease: false, immutable: false, assets: [asset] };
+  const meta = { tag_name: 'v1.3.0', draft: false, prerelease: false, immutable: false, assets: [asset] };
   validateHosting(meta, release);
   assert.throws(() => validateHosting({ ...meta, assets: [{ ...asset, name: 'JrujuTV-Kids.apk' }] }, release));
+});
+
+test('A rollback uses the previous exact build and cannot relabel either APK', () => {
+  const previous = { ...pin, version: '1.2.0', versionName: '1.2.0', versionCode: 3, sizeBytes: 9470890,
+    sha256: 'f7af0e712027827192521f95058db492dd897d34d469dc3633a655a2d18a439a' };
+  assert.equal(checkedRelease(previous).apkUrl, 'https://github.com/katariyajignesh266/JrujuTV/releases/download/v1.2.0/app-release.apk');
+  assert.throws(() => checkedRelease({ ...previous, sha256: pin.sha256 }));
+  assert.throws(() => checkedRelease({ ...pin, sha256: previous.sha256 }));
+  assert.throws(() => checkedRelease({ ...managed, sha256: pin.sha256 }));
 });
 
 test('Reject bad metadata, old signatures and untested managed enrollment', () => {

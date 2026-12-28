@@ -1,6 +1,6 @@
 # Website protection for Kids 1.3.0
 
-**Release candidate, version code 4.** Android 9 and later, target API 36. This checkout has no automatic publication step. A family installing the previously approved 1.2.0 APK still gets browser-only filtering in personal modes.
+**Signed release, version code 4.** Android 9 and later, target API 36. This checkout has no automatic publication step. A family installing the previously approved 1.2.0 APK still gets browser-only filtering in personal modes.
 
 ## Family setup
 

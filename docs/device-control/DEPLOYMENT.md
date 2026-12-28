@@ -42,14 +42,14 @@ Illustrative 30-day estimates in decimal units. No paid services or billing were
 
 - One existing minute scheduler across the project makes up to 43,200 planned Edge calls per 30 days, including idle checks. This is 8.64% of 500,000 invocations before other functions. Each run claims up to 20 command pushes and 20 browser notices. Bursts and retries can create a queue. Device RPC traffic runs through PostgREST separately.
 - Assume 96 periodic checks a day and four changes with one extra FCM-triggered check per change. That gives 3,000 sync attempts and 120 FCM sends per device per month. Each change generates two acknowledgement calls in the successful path. OS coalescing, missed messages, clock boundaries, manual sync, reports, sign-in, token refresh and retries change these counts. No always-connected device socket is necessary.
-- Model a 2 kB response per sync. Parent dashboard reads, headers, Realtime, browser pushes, other functions, retries and upstream inventory traffic are excluded. For indicative storage assume 100 app records including small icons at 3 kB each, 20 used apps per day at 0.2 kB per daily record and 120 historical policy copies at 2 kB. This yields about 0.66 MB per device before other tables, indexes, write amplification and backups. APK traffic assumes one download of Kids 1.2.0 (9,470,890 bytes) per phone.
+- Model a 2 kB response per sync. Parent dashboard reads, headers, Realtime, browser pushes, other functions, retries and upstream inventory traffic are excluded. For indicative storage assume 100 app records including small icons at 3 kB each, 20 used apps per day at 0.2 kB per daily record and 120 historical policy copies at 2 kB. This yields about 0.66 MB per device before other tables, indexes, write amplification and backups. APK traffic assumes one download of Kids 1.3.0 (9,516,486 bytes) per phone.
 
 | Phones | Sync RPCs | Ack RPCs | FCM sends | Sync responses | Example database | GitHub APK traffic |
 | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| 1 | 3,000 | 240 | 120 | 6 MB | 0.66 MB | 9.47 MB |
-| 10 | 30,000 | 2,400 | 1,200 | 60 MB | 6.6 MB | 94.7 MB |
-| 100 | 300,000 | 24,000 | 12,000 | 600 MB | 66 MB | 947 MB |
-| 1,000 | 3,000,000 | 240,000 | 120,000 | 6 GB | 660 MB | 9.47 GB |
+| 1 | 3,000 | 240 | 120 | 6 MB | 0.66 MB | 9.52 MB |
+| 10 | 30,000 | 2,400 | 1,200 | 60 MB | 6.6 MB | 95.2 MB |
+| 100 | 300,000 | 24,000 | 12,000 | 600 MB | 66 MB | 952 MB |
+| 1,000 | 3,000,000 | 240,000 | 120,000 | 6 GB | 660 MB | 9.52 GB |
 
 The worker hashes inventory and sends changed rows as a full list, with icon refresh roughly daily or on count changes. A 300 kB daily upload adds roughly 9 MB per phone per month before additional usage changes. Review device data and battery use. Keep Realtime scoped to the visible parent dashboard. Changes are debounced and loss of subscription uses a roughly one-minute fallback. An active setup polls status every eight seconds. Measure dashboards, policy payloads, change rate and peak connections before expanding.
 
