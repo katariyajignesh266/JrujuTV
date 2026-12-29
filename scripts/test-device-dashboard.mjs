@@ -41,7 +41,8 @@ const device = (name, childIndex) => ({
   android_version: '15', management_mode: 'device_owner', capabilities: { suspend:true, schedules:true, usage:true, web:true, kiosk:false },
   last_seen: childIndex === 1 ? '2020-01-01T00:00:00Z' : now, inventory_at: now, version: 1, state: 'active',
 });
-const devices = [device('Alex phone',0), device('Alex tablet',0), device('Sam phone',1)];
+const devices = [device('Alex phone',0), device('Alex tablet',0), device('Sam phone',1),
+  device('CPH2381',1), device('CPH2381.new',1), device('CPH2381.new1',1)];
 devices[1].capabilities.kiosk = true;
 const inventory = devices.map((d, i) => ({
   device: d, policy: { blocked: [], limits: {}, timezone: 'UTC', overrides: {}, schedules: [], kiosk:false, web: { mode:'blocklist', domains:[] } },
@@ -162,15 +163,19 @@ try {
   http = createServer((req,res) => handler(req,res));
   const origin = await serve(http);
   browser = await puppeteer.launch({ executablePath:chrome, headless:true });
-  const page = await browser.newPage();
-  page.setDefaultTimeout(35000);
-  page.setDefaultNavigationTimeout(100000);
-  await page.setRequestInterception(true);
-  page.on('request', req => {
-    const allowed = /^(http:\/\/127\.0\.0\.1:|data:|blob:)/.test(req.url());
-    void (allowed ? req.continue() : req.abort());
-  });
-  await page.setViewport({width:375,height:812,isMobile:true,deviceScaleFactor:1});
+  const openPage = async () => {
+    const page = await browser.newPage();
+    page.setDefaultTimeout(35000);
+    page.setDefaultNavigationTimeout(100000);
+    await page.setRequestInterception(true);
+    page.on('request', req => {
+      const allowed = /^(http:\/\/127\.0\.0\.1:|data:|blob:)/.test(req.url());
+      void (allowed ? req.continue() : req.abort());
+    });
+    await page.setViewport({width:375,height:812,isMobile:true,deviceScaleFactor:1});
+    return page;
+  };
+  let page = await openPage();
   const go = () => page.goto(origin+'/device-control',{ waitUntil:'domcontentloaded' });
   const session = value => page.browserContext().setCookie({name:'sb-127-auth-token',value,domain:'127.0.0.1',path:'/'});
   const has = async text => {
@@ -315,6 +320,27 @@ try {
   await page.$eval(nav+' li:nth-child(4) a',a=>a.click());
   await page.waitForFunction(()=>location.pathname==='/channels');
   await page.goBack(); await has('Alex phone app');
+  await switchChild(1); await has('Sam phone app');
+  for (const phone of [devices[5], devices[3]]) {
+    const picker = 'main select:has(option[value="' + phone.id + '"])';
+    await page.select(picker, phone.id);
+    await has(phone.name + ' app');
+    await page.close();
+    const before = requests.length;
+    page = await openPage();
+    await go(); await has(phone.name + ' app');
+    assert.equal(await page.$eval('main header select',el=>el.value), children[1].id);
+    assert.equal(await page.$eval(picker,el=>el.value), phone.id);
+    assert.ok(requests.slice(before).every(r => r.p_child === children[1].id &&
+      (r.p_action !== 'dashboard' || r.p_device === phone.id)), 'Must open the saved phone directly');
+  }
+  await switchChild(2); await has('first device');
+  await go(); await has('CPH2381 app');
+  // Remove the extra phones. A saved ID must still belong to the current list.
+  devices.splice(3); inventory.splice(3);
+  await go(); await has('Sam phone app');
+  await switchChild(0); await has('Alex phone app');
+  console.log('PASS last child and phone across closed tabs, changed selection, empty child and removed phone');
   for (const width of [320,768,1366]) {
     await page.setViewport({width,height:850});
     await has('Alex phone app');

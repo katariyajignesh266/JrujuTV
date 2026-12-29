@@ -68,12 +68,33 @@ export function Modal({ title, close, children }: { title: string; close: () => 
   </FamilyDialog>;
 }
 
+type DeviceSelection = { childId: string; deviceId: string };
+
+function readDeviceSelection(key: string): DeviceSelection | null {
+  try {
+    const saved = JSON.parse(localStorage.getItem(key) ?? 'null');
+    if (typeof saved?.childId === 'string' && typeof saved?.deviceId === 'string') {
+      return { childId: saved.childId, deviceId: saved.deviceId };
+    }
+  } catch { /* Storage may be unavailable or contain invalid data. */ }
+  return null;
+}
+
 export function DeviceControl({ parentId, childrenList }: { parentId: string; childrenList: Child[] }) {
   const { role, user, initialized } = useAuthStore();
   const router = useRouter();
-  const [childId, setChildId] = useState(childrenList[0]?.id ?? '');
-  const child = childrenList.find(entry => entry.id === childId);
   const authorized = role === 'parent' && user?.id === parentId;
+  const selectionKey = `jruju-device-control:${parentId}`;
+  const [childId, setChildId] = useState('');
+  const [lastDevice, setLastDevice] = useState<DeviceSelection | null>();
+  useEffect(() => {
+    if (authorized) setLastDevice(readDeviceSelection(selectionKey));
+  }, [authorized, selectionKey]);
+  const rememberDevice = useCallback((childId: string, deviceId: string) => {
+    const selection = { childId, deviceId };
+    setLastDevice(selection);
+    try { localStorage.setItem(selectionKey, JSON.stringify(selection)); } catch { /* Keep the in-memory choice. */ }
+  }, [selectionKey]);
   const [offline, setOffline] = useState(false);
   useEffect(() => {
     const updateConnection = () => setOffline(!navigator.onLine);
@@ -90,27 +111,32 @@ export function DeviceControl({ parentId, childrenList }: { parentId: string; ch
       router.replace(role === 'guest' ? ROUTES.authLogin : role === 'child' ? ROUTES.kidsDownload : ROUTES.profile);
     }
   }, [initialized, authorized, role, router]);
-  if (!initialized || !authorized) return <PendingDashboard />;
+  // Resolve the preference before requesting any child's devices.
+  if (!initialized || !authorized || lastDevice === undefined) return <PendingDashboard />;
+  const child = childrenList.find(entry => entry.id === (childId || lastDevice?.childId)) ?? childrenList[0];
   return <div className={styles.dashboard}>
     <DeviceHeader>
       {child && <label className={styles.childSelect}>
         <FamilyAvatar name={child.display_name} index={childrenList.indexOf(child)} />
-        <span>Child<select value={childId} onChange={event => setChildId(event.target.value)}>
+        <span>Child<select value={child.id} onChange={event => setChildId(event.target.value)}>
           {childrenList.map(entry => <option key={entry.id} value={entry.id}>{entry.display_name}</option>)}
         </select></span>
       </label>}
     </DeviceHeader>
     {offline && <p role="status" className={styles.notice}>This browser is offline. Reconnect to refresh device information or save changes.</p>}
-    {child ? <ChildDevices key={child.id} child={child} offline={offline} /> :
+    {child ? <ChildDevices key={child.id} child={child} offline={offline}
+      initialDeviceId={lastDevice?.childId === child.id ? lastDevice.deviceId : ''} onDeviceOpen={rememberDevice} /> :
       <div className={styles.empty}><Smartphone /><h2>Add a child to get started</h2><p>Each child has their own linked devices and settings.</p><Link href="/profile">Manage children <ArrowRight size={15} /></Link></div>}
   </div>;
 }
 
-function ChildDevices({ child, offline }: { child: Child; offline: boolean }) {
+function ChildDevices({ child, offline, initialDeviceId, onDeviceOpen }: {
+  child: Child; offline: boolean; initialDeviceId: string; onDeviceOpen: (childId: string, deviceId: string) => void;
+}) {
   const read = useCallback((signal: AbortSignal) =>
     deviceRequest<{ devices: Device[] }>('devices', child.id, null, {}, signal), [child.id]);
   const { data, error, refresh } = useRead(read);
-  const [selectedId, setSelectedId] = useState('');
+  const [selectedId, setSelectedId] = useState(initialDeviceId);
   const [pairing, setPairing] = useState(false);
   const [revision, setRevision] = useState(0);
   const refreshAll = useCallback(() => {
@@ -150,6 +176,11 @@ function ChildDevices({ child, offline }: { child: Child; offline: boolean }) {
   }, [child.id, refreshAll]);
   const devices = data?.devices ?? [];
   const device = devices.find(entry => entry.id === selectedId) ?? devices[0];
+  const deviceId = device?.id;
+  useEffect(() => {
+    // Loading, errors and children without devices must not erase the last phone.
+    if (deviceId) onDeviceOpen(child.id, deviceId);
+  }, [child.id, deviceId, onDeviceOpen]);
   return <>
     <DeviceToolbar onLink={offline ? undefined : () => setPairing(true)}>
       {device ? <select value={device.id} onChange={e => setSelectedId(e.target.value)}>

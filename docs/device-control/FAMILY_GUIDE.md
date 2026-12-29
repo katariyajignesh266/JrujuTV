@@ -8,6 +8,8 @@ JrujuTV Kids 1.3.0 (build 4) supports pairing by code or QR. Look for `app-relea
 
 ### For parents
 
+When you reopen **Device Control** in the same browser with the same parent account, it opens the last child and phone you viewed. To switch, use **Child** and **Linked device**. Check the phone name before changing rules.
+
 1. Sign in on your phone. Open **Device Control**, choose the right child and tap **Link device**. Choose **Enhanced Family Protection** on an existing phone or **Standard Family Protection** for reports and reminders. Read the data sharing notice together.
 2. Open [Download JrujuTV Kids](https://jrujutv.onrender.com/download) on the child's Android 9 or later phone. The download QR only opens this page. Check the version and source. Have Android confirm Install or Update. If Android blocks it, keep the existing app and stop. Never turn off a security safeguard.
 3. Confirm guardian consent and generate a pairing code. Save the **private recovery code** somewhere safe away from the phone. Only then reveal the 12-character pairing code or ordinary pairing QR. Each invitation lasts 10 minutes. Revoke it if you are unsure who saw it. Creating another replaces the earlier invitation.
@@ -49,6 +51,8 @@ Once the option is approved and enabled, sign in again as the parent. Choose **F
 JrujuTV Kids 1.3.0 (બિલ્ડ 4)માં કોડ લખીને અથવા QR સ્કૅન કરીને પેરિંગ કરી શકાય છે. Downloadsમાં `app-release.apk` ખોલો. Kids પહેલેથી ઇન્સ્ટોલ કરેલી હોય તો હાલની લિંક જાળવવા **Update** પસંદ કરો. ફોન સિંક થાય પછી વાલી **Device settings** માં ઇન્સ્ટોલ થયેલું વર્ઝન જોઈ શકે છે.
 
 ### વાલી માટે
+
+એ જ બ્રાઉઝરમાં એ જ વાલી ખાતાથી **Device Control** ફરી ખોલશો ત્યારે છેલ્લે જોયેલા બાળકનો એ જ ફોન સીધો ખૂલશે. બીજો ફોન જોવા **Child** અને **Linked device** માં પસંદગી બદલો. નિયમો બદલતાં પહેલાં ફોનનું નામ ચકાસો.
 
 1. ફોન પર સાઇન ઇન કરો. **Device Control** માં બાળક પસંદ કરી **Link device** દબાવો. હાલના ફોન માટે **Enhanced Family Protection** પસંદ કરો. માત્ર રિપોર્ટ અને યાદ અપાવતી સૂચના માટે **Standard Family Protection** પસંદ કરો. બાળક સાથે મળીને ગોપનીયતાની માહિતી વાંચો.
 2. બાળકના Android 9 કે પછીના ફોનમાં [સત્તાવાર ડાઉનલોડ પેજ](https://jrujutv.onrender.com/download) ખોલો. ડાઉનલોડનો QR ફક્ત પેજ ખોલે છે. વર્ઝન અને સ્રોત ચકાસો. Android માં **Install** અથવા **Update** પસંદ કરો. સુરક્ષાની ચેતવણી આવે તો અટકો.
