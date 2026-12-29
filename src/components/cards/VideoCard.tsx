@@ -19,7 +19,22 @@ interface VideoCardProps {
   duration?: string;
   thumbnailUrl?: string;
   skeleton?: boolean;
-  layout?: 'grid' | 'row' | 'hero';
+  layout?: 'grid' | 'row' | 'hero' | 'featured';
+  priority?: boolean;
+  eager?: boolean;
+}
+
+// Imported YouTube videos often store the largest thumbnail. Only derive smaller
+// renditions from a known canonical URL. Custom and signed artwork stays intact.
+function thumbnailSources(url?: string) {
+  const match = url?.match(/^(https:\/\/i\.ytimg\.com\/vi\/[\w-]{11}\/)(mqdefault|hqdefault|sddefault|maxresdefault)\.jpg$/);
+  if (!match) return undefined;
+  const widths = { mqdefault: 320, hqdefault: 480, sddefault: 640, maxresdefault: 1280 };
+  const maxWidth = widths[match[2] as keyof typeof widths];
+  return Object.entries(widths)
+    .filter(([, width]) => width <= maxWidth)
+    .map(([name, width]) => `${match[1]}${name}.jpg ${width}w`)
+    .join(', ');
 }
 
 export function VideoCard({
@@ -35,9 +50,11 @@ export function VideoCard({
   thumbnailUrl,
   skeleton,
   layout = 'grid',
+  priority = false,
+  eager = false,
 }: VideoCardProps) {
-  const [thumbLoaded, setThumbLoaded] = useState(false);
-  const [thumbError, setThumbError] = useState(false);
+  const [failedVariant, setFailedVariant] = useState<string>();
+  const [failedOriginal, setFailedOriginal] = useState<string>();
   const [avatarError, setAvatarError] = useState(false);
 
   const activeVideoId = video?.youtube_video_id || video?.id || youtubeVideoId || id;
@@ -46,6 +63,8 @@ export function VideoCard({
   const activeChannelAvatar = video?.channel?.thumbnail_url || video?.channelAvatarUrl || channelAvatarUrl;
   const activeViews = video?.view_count ?? viewCount;
   const activeThumb = video?.thumbnail_url || thumbnailUrl;
+  const thumbError = Boolean(activeThumb && activeThumb === failedOriginal);
+  const srcSet = activeThumb !== failedVariant ? thumbnailSources(activeThumb) : undefined;
   const activeDuration =
     video?.duration ||
     (video?.duration_seconds ? formatDuration(video.duration_seconds) : duration);
@@ -55,7 +74,8 @@ export function VideoCard({
   const isLoading = skeleton || !activeTitle;
   const isHero = layout === 'hero';
   const isRow = layout === 'row';
-  const isGrid = layout === 'grid';
+  const isFeatured = layout === 'featured';
+  const isGrid = layout === 'grid' || isFeatured;
 
   const content = (
     <article
@@ -63,6 +83,7 @@ export function VideoCard({
         'group flex min-w-0 w-full cursor-pointer transition-all duration-200',
         isHero && 'flex-col gap-3 rounded-2xl p-2.5 sm:p-3 bg-[var(--color-bg-elevated)] border border-[var(--color-border)]/80 shadow-sm hover:shadow-md',
         isGrid && 'flex-col gap-2 sm:gap-2.5',
+        isFeatured && 'max-md:gap-3 max-md:rounded-2xl max-md:p-2.5 max-md:bg-[var(--color-bg-elevated)] max-md:border max-md:border-[var(--color-border)]/80 max-md:shadow-sm',
         isRow && 'flex-row items-start gap-2.5 sm:gap-3 p-1.5 -m-1.5 rounded-2xl hover:bg-neutral-900/5 dark:hover:bg-white/[0.04]',
         isGrid && !isLoading && 'hover:-translate-y-0.5'
       )}
@@ -79,11 +100,6 @@ export function VideoCard({
           !isLoading && 'shadow-xs group-hover:shadow-md transition-shadow duration-300'
         )}
       >
-        {/* Shimmer Placeholder before image loads */}
-        {!thumbLoaded && !thumbError && !isLoading && (
-          <div className="absolute inset-0 bg-gradient-to-r from-neutral-900 via-neutral-800 to-neutral-900 animate-pulse" />
-        )}
-
         {/* Missing / broken artwork fallback */}
         {(!activeThumb || thumbError) && !isLoading && (
           <div className="absolute inset-0 flex flex-col items-center justify-center gap-1.5 bg-gradient-to-br from-[#2d1a24] via-[#1c131d] to-[#120e16] text-white/70 p-3 text-center">
@@ -100,23 +116,23 @@ export function VideoCard({
           // eslint-disable-next-line @next/next/no-img-element
           <img
             src={activeThumb}
+            srcSet={srcSet}
+            sizes={srcSet ? (isRow ? '(min-width: 768px) 168px, (min-width: 412px) 155px, 136px' : '(min-width: 1500px) 330px, (min-width: 768px) 27vw, calc(100vw - 24px)') : undefined}
             alt={activeTitle ?? ''}
-            className={cn(
-              'absolute inset-0 w-full h-full object-cover transition-all duration-500 group-hover:scale-[1.03]',
-              thumbLoaded ? 'opacity-100 blur-0' : 'opacity-0 blur-sm'
-            )}
-            loading={isHero ? 'eager' : 'lazy'}
+            className="absolute inset-0 w-full h-full object-cover transition-transform duration-200 group-hover:scale-[1.03]"
+            loading={priority || eager || isHero ? 'eager' : 'lazy'}
+            fetchPriority={priority ? 'high' : undefined}
             decoding="async"
-            onLoad={() => setThumbLoaded(true)}
-            onError={() => {
-              setThumbError(true);
-              setThumbLoaded(true);
+            onError={(event) => {
+              const image = event.currentTarget;
+              if (srcSet && image.currentSrc !== image.src) setFailedVariant(activeThumb);
+              else setFailedOriginal(activeThumb);
             }}
           />
         )}
 
         {/* Hover play overlay (desktop/pointer) */}
-        {!isLoading && thumbLoaded && !thumbError && (
+        {!isLoading && activeThumb && !thumbError && (
           <div className="absolute inset-0 bg-black/0 group-hover:bg-black/25 transition-all duration-300 flex items-center justify-center">
             <div
               className={cn(
@@ -167,6 +183,7 @@ export function VideoCard({
             className={cn(
               'rounded-full shrink-0 overflow-hidden border border-[var(--color-border)] bg-[var(--color-bg-secondary)] shadow-xs',
               isHero ? 'h-10 w-10 mt-0.5' : 'hidden sm:block h-9 w-9',
+              isFeatured && 'max-md:block max-md:h-10 max-md:w-10 max-md:mt-0.5',
               isLoading && 'animate-pulse'
             )}
             aria-hidden="true"
@@ -197,6 +214,7 @@ export function VideoCard({
               'group-hover:text-red-600 dark:group-hover:text-red-400 transition-colors duration-200',
               isHero && 'font-display font-bold text-[16px] sm:text-lg leading-[1.42] line-clamp-3',
               isGrid && 'text-[13px] sm:text-fluid-sm leading-[1.42] line-clamp-2',
+              isFeatured && 'max-md:font-display max-md:font-bold max-md:text-[16px] max-md:line-clamp-3',
               isRow && 'text-[12.5px] sm:text-[13px] leading-[1.38] line-clamp-2',
               isLoading && 'animate-pulse rounded-lg h-4 bg-[var(--color-bg-secondary)] w-full'
             )}
@@ -210,7 +228,7 @@ export function VideoCard({
             <div className="text-[11px] text-[var(--color-text-secondary)] flex flex-wrap items-center gap-x-1.5 gap-y-0.5 font-medium min-w-0">
               {/* Compact inline avatar on mobile 2-col grid */}
               {isGrid && (
-                <span className="sm:hidden inline-flex h-4 w-4 rounded-full overflow-hidden border border-[var(--color-border)] bg-[var(--color-bg-secondary)] shrink-0">
+                <span className={cn('sm:hidden inline-flex h-4 w-4 rounded-full overflow-hidden border border-[var(--color-border)] bg-[var(--color-bg-secondary)] shrink-0', isFeatured && 'max-md:hidden')}>
                   {activeChannelAvatar && !avatarError ? (
                     // eslint-disable-next-line @next/next/no-img-element
                     <img
@@ -242,7 +260,7 @@ export function VideoCard({
                 </>
               )}
               {activeDate && isGrid && (
-                <span className="hidden sm:inline-flex items-center gap-1.5 shrink-0">
+                <span className={cn('hidden sm:inline-flex items-center gap-1.5 shrink-0', isFeatured && 'max-md:inline-flex')}>
                   <span className="opacity-40" aria-hidden="true">·</span>
                   <span>{activeDate}</span>
                 </span>

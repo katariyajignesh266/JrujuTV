@@ -73,6 +73,18 @@ export interface FeedResponse {
   seed: number;
 }
 
+export interface HomeFeedPage extends FeedResponse {
+  categories?: string[];
+  allChannelsSynced: boolean;
+  nextCursor: string | null;
+  total?: number;
+}
+
+export interface InitialHomeFeed {
+  feed: HomeFeedPage;
+  viewerKey: string;
+}
+
 export interface WatchSession {
   id: string;
   video_id: string;

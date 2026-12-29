@@ -12,7 +12,7 @@
  * To trigger a cache refresh on next deploy: bump CACHE_VERSION below.
  */
 
-const CACHE_VERSION = 'jruju-shell-v5';
+const CACHE_VERSION = 'jruju-shell-v6';
 const isDev = self.location.hostname === 'localhost' || self.location.hostname === '127.0.0.1';
 
 /**
@@ -21,7 +21,6 @@ const isDev = self.location.hostname === 'localhost' || self.location.hostname =
  * so we only list the stable, non-hashed URLs here.
  */
 const SHELL_URLS = [
-  '/',
   '/manifest.webmanifest',
   '/favicon.ico',
   '/icons/icon-192x192.png',
@@ -140,25 +139,22 @@ self.addEventListener('fetch', (event) => {
 
   // ── D. Navigation requests (HTML) → Network-First, shell fallback ─────────
   if (request.mode === 'navigate') {
+    // The homepage now contains the current viewer's feed in its HTML.
+    const cachePage = url.pathname !== '/';
     event.respondWith(
       fetch(request)
         .then((response) => {
-          // Cache successful navigation responses for future offline use
-          if (response && response.status === 200) {
+          if (cachePage && response.status === 200 && new URL(response.url).pathname !== '/') {
             const clone = response.clone();
             caches.open(CACHE_VERSION).then((cache) => cache.put(request, clone));
           }
           return response;
         })
-        .catch(() => {
-          // Offline: serve the cached page, or the root shell as fallback
-          return (
-            caches.match(request) ||
-            caches.match('/') ||
-            new Response(offlineFallbackHTML(), {
-              headers: { 'Content-Type': 'text/html; charset=utf-8' },
-            })
-          );
+        .catch(async () => {
+          const cached = cachePage && await caches.match(request);
+          return cached || new Response(offlineFallbackHTML(), {
+            headers: { 'Content-Type': 'text/html; charset=utf-8' },
+          });
         })
     );
     return;

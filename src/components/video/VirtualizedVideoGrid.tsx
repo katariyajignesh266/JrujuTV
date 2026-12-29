@@ -18,6 +18,8 @@ interface VirtualizedVideoGridProps {
   isLoading?: boolean;
   /** How many rows from the end should trigger the look-ahead fetch (default: 2) */
   lookAheadOffset?: number;
+  /** Give the first card the featured treatment below the desktop breakpoint. */
+  featuredLabel?: string;
   className?: string;
 }
 
@@ -27,12 +29,15 @@ export function VirtualizedVideoGrid({
   hasMore = false,
   isLoading = false,
   lookAheadOffset = 2,
+  featuredLabel,
   className,
 }: VirtualizedVideoGridProps) {
   const containerRef = useRef<HTMLDivElement>(null);
   const mainScrollRef = useContext(MainScrollContext);
   const [columns, setColumns] = useState(1);
   const [isDesktopLayout, setIsDesktopLayout] = useState(false);
+  const [measured, setMeasured] = useState(false);
+  const [scrollMargin, setScrollMargin] = useState(0);
   const inFlightRef = useRef(false);
   const onLoadMoreRef = useRef(onLoadMore);
   const loadMoreTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -65,8 +70,6 @@ export function VirtualizedVideoGrid({
     if (!el) return;
 
     function calcColumnsFromWidth(width: number) {
-      setIsDesktopLayout(window.innerWidth >= 768);
-
       // Mobile (<768px): always single column (no 2-column layout)
       if (window.innerWidth < 768) {
         return 1;
@@ -87,7 +90,13 @@ export function VirtualizedVideoGrid({
     const updateLayout = (width?: number) => {
       const measuredWidth = width ?? el.getBoundingClientRect().width;
       if (measuredWidth > 0) {
+        const desktop = window.innerWidth >= 768;
+        const main = mainScrollRef?.current;
+        const top = el.getBoundingClientRect().top;
+        setScrollMargin(desktop && main ? top - main.getBoundingClientRect().top + main.scrollTop : top + window.scrollY);
+        setIsDesktopLayout(desktop);
         setColumns(calcColumnsFromWidth(measuredWidth));
+        setMeasured(true);
       }
     };
 
@@ -112,7 +121,7 @@ export function VirtualizedVideoGrid({
       ro.disconnect();
       window.removeEventListener('resize', handleWindowResize);
     };
-  }, []);
+  }, [mainScrollRef]);
 
   // Split flat video list into rows of `columns` items
   const rows = useMemo(() => {
@@ -136,6 +145,8 @@ export function VirtualizedVideoGrid({
     getScrollElement: () => mainScrollRef?.current || document.getElementById('main-content'),
     estimateSize: () => estimatedRowHeight,
     overscan: 3,
+    enabled: measured && isDesktopLayout,
+    scrollMargin,
   });
 
   // 2. Mobile virtualizer (mounts to window scroll container, preserving perfect mobile scroll-away header)
@@ -143,7 +154,8 @@ export function VirtualizedVideoGrid({
     count: rows.length,
     estimateSize: () => estimatedRowHeight,
     overscan: 3,
-    scrollMargin: containerRef.current?.offsetTop ?? 0,
+    enabled: measured && !isDesktopLayout,
+    scrollMargin,
   });
 
   const virtualizer = isDesktopLayout ? elementVirtualizer : windowVirtualizer;
@@ -187,44 +199,57 @@ export function VirtualizedVideoGrid({
     }
   }, [lastRenderedRowIndex, rows.length, hasMore, isLoading, lookAheadOffset]);
 
-  const scrollMarginOffset = isDesktopLayout ? 0 : (windowVirtualizer.options.scrollMargin ?? 0);
+  // The browser can lay out and fetch the initial cards from HTML while the
+  // virtualizer waits for its scroll container. Reuse the first row and card
+  // keys so the first thumbnail stays mounted when measurement finishes.
+  const virtualized = virtualItems.length > 0;
+  const visibleRows = virtualized ? virtualItems : [{ key: 0, index: 0, start: 0 }];
 
   return (
     <div
       ref={containerRef}
-      className={cn('w-full relative min-w-0 overflow-hidden', className)}
-      style={{
-        height: `${virtualizer.getTotalSize()}px`,
-      }}
+      className={cn('w-full relative min-w-0 overflow-hidden [container-type:inline-size]', className)}
+      style={virtualized ? { height: virtualizer.getTotalSize() } : undefined}
     >
-      {virtualItems.map((virtualRow) => {
-        const rowVideos = rows[virtualRow.index];
+      {visibleRows.map((virtualRow) => {
+        const rowVideos = virtualized ? rows[virtualRow.index] : videos.slice(0, 12);
         if (!rowVideos) return null;
-
-        const translateY = virtualRow.start - scrollMarginOffset;
 
         return (
           <div
             key={virtualRow.key}
             data-index={virtualRow.index}
-            ref={virtualizer.measureElement}
-            className="absolute top-0 left-0 w-full min-w-0"
-            style={{
-              transform: `translateY(${Math.max(0, translateY)}px)`,
-            }}
+            ref={virtualized ? virtualizer.measureElement : undefined}
+            className={cn('w-full min-w-0', virtualized && 'absolute top-0 left-0')}
+            style={virtualized ? { transform: `translateY(${virtualRow.start - scrollMargin}px)` } : undefined}
           >
             {/* Fluid CSS grid with dynamic inline columns strictly matching rows splitting */}
             <div
-              className="md:mx-0 grid gap-3 md:gap-4 lg:gap-5 gap-y-5 md:gap-y-6 pb-5 md:pb-6"
-              style={{
+              className="grid grid-cols-1 md:grid-cols-3 [@container(min-width:1020px)]:grid-cols-4 [@container(min-width:1350px)]:grid-cols-5 [@container(min-width:1700px)]:grid-cols-6 gap-3 md:gap-4 lg:gap-5 gap-y-5 md:gap-y-6 pb-5 md:pb-6"
+              style={virtualized ? {
                 gridTemplateColumns: `repeat(${columns}, minmax(0, 1fr))`,
-              }}
+              } : undefined}
             >
-              {rowVideos.map((video) => (
-                <div key={video.id} className="w-full min-w-0 overflow-hidden">
-                  <VideoCard video={video} />
-                </div>
-              ))}
+              {rowVideos.map((video, columnIndex) => {
+                const firstRow = virtualRow.index === 0;
+                const first = firstRow && columnIndex === 0;
+                return (
+                  <div key={video.id} className="w-full min-w-0 overflow-hidden">
+                    {first && featuredLabel && (
+                      <div className="md:hidden flex items-center justify-between px-0.5 mb-2 text-[11px]">
+                        <span className="font-bold uppercase tracking-[0.12em] text-[#9c3529] dark:text-[#ffad95]">{featuredLabel}</span>
+                        <span className="font-medium text-[var(--color-text-secondary)]">{videos.length} videos</span>
+                      </div>
+                    )}
+                    <VideoCard
+                      video={video}
+                      layout={first && featuredLabel ? 'featured' : 'grid'}
+                      priority={first}
+                      eager={firstRow && columnIndex < columns}
+                    />
+                  </div>
+                );
+              })}
             </div>
           </div>
         );
