@@ -50,6 +50,7 @@ const inventory = devices.map((d, i) => ({
   commands: [], requests: [], usage: [],
 }));
 let rejectList = false, waitForSam = false;
+let familyRead;
 const requests = [];
 const pairCode = 'AB1234AB1234';
 const invitation = randomUUID();
@@ -67,6 +68,7 @@ const fixture = createServer(async (req, res) => {
   if (url.pathname === '/auth/v1/logout') return send({});
   if (url.pathname === '/auth/v1/user') return send(user ?? {}, user ? 200 : 401);
   if (url.pathname === '/rest/v1/profiles') return send(user ? [{ id:user.id }] : []);
+  if (url.pathname === '/rest/v1/children' && url.searchParams.has('parent_id')) await familyRead;
   if (url.pathname === '/rest/v1/children') return send(children.filter(child =>
     (url.searchParams.get('parent_id') === 'eq.' + user?.id && child.parent_id === user.id) ||
     (url.searchParams.get('id') === 'eq.' + user?.id && child.id === user.id)));
@@ -222,7 +224,8 @@ try {
     assert.equal(await response.text(), '');
   }
   await go();
-  assert.equal(new URL(page.url()).pathname,'/auth/login');
+  // The route can stream its public loading state before the server redirect.
+  await page.waitForFunction(() => location.pathname === '/auth/login');
   await page.goto(origin + '/download');
   await has('JrujuTV Kids');
   await has('Version 1.3.0');
@@ -254,7 +257,7 @@ try {
   await click('English');
   console.log('PASS public APK redirect, guest navigation, QR link, privacy and bilingual guide');
   await session(childSession); await go();
-  assert.equal(new URL(page.url()).pathname,'/download');
+  await page.waitForFunction(() => location.pathname === '/download');
   await page.waitForSelector(center+'[aria-current="page"][href="/download"]');
   assert.deepEqual(await page.$$eval(nav+' li a',links=>links.map(a=>a.getAttribute('aria-label'))), ['Home','Shorts','Device Control','Channels','You']);
   await page.goto(origin + '/download-app');
@@ -288,7 +291,25 @@ try {
   await page.setViewport({width:375,height:812,isMobile:true,deviceScaleFactor:1});
   console.log('PASS child Device Control navigation, deep link guard and responsive download page');
   await session(emptySession); await go(); await has('Add a child to get started');
-  await session(parentSession); await go(); await has('Alex phone app');
+  await session(parentSession);
+  await page.goto(origin + '/', { waitUntil:'domcontentloaded' });
+  await page.waitForSelector(center+'[href="/device-control"]', {visible:true});
+  // Home must give way to the dashboard even while the family query is pending.
+  let releaseFamily;
+  familyRead = new Promise(resolve => { releaseFamily = resolve; });
+  try {
+    await page.click(center);
+    await page.waitForSelector(center+'[aria-current="page"]', {visible:true});
+    await page.waitForSelector('main [aria-label="Loading device information"]', {visible:true});
+    assert.equal(await page.$eval('main h1', el => el.textContent), 'Device Control');
+    assert.equal(await page.$('main header select'), null);
+    assert.equal(await page.$eval('main button', el => el.disabled), true);
+    assert.equal(requests.length, 0);
+  } finally {
+    releaseFamily();
+  }
+  await has('Alex phone app');
+  console.log('PASS Home to Device Control opens before the family response and then loads the dashboard');
   assert.deepEqual(await page.$$eval(nav+' li a',links=>links.map(a=>a.getAttribute('aria-label'))), ['Home','Shorts','Device Control','Channels','You']);
   assert.equal(await page.$eval(nav+' li:nth-child(3) a',a=>a.getAttribute('aria-current')),'page');
   await page.$eval(nav+' li:nth-child(4) a',a=>a.click());

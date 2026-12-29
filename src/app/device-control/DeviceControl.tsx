@@ -4,7 +4,7 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { lazy, Suspense, useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import { ArrowRight, Clock3, History, ListFilter, LockKeyhole, Moon,
-  Plus, RefreshCw, Settings2, ShieldCheck, Smartphone, Sun, Timer, X } from 'lucide-react';
+  RefreshCw, Settings2, ShieldCheck, Smartphone, Sun, Timer, X } from 'lucide-react';
 import { FamilyAvatar } from '@/components/shared/FamilyAvatar';
 import { FamilyDialog } from '@/components/shared/FamilyDialog';
 import { kidsRelease } from '@/constants/kidsRelease';
@@ -13,6 +13,7 @@ import { createClient } from '@/lib/supabase/client';
 import { useAuthStore } from '@/store/authStore';
 import { commandLabel, deviceRequest, protection, when, type Child, type Dashboard, type Device, type Policy } from './device-data';
 import { PairDevice } from './PairDevice';
+import { DeviceHeader, DeviceToolbar, PendingDashboard, Skeleton } from './DeviceShell';
 import { ApplicationPanel, ActivityPanel, PolicyPanel, SettingsPanel } from './DevicePanels';
 import { websiteReport } from './website-report';
 import styles from './DeviceControl.module.css';
@@ -30,10 +31,6 @@ const sections = [
 export function PageUnavailable() {
   const router = useRouter();
   return <div className={styles.empty}><h1>Device Control</h1><p>Your family information could not be loaded.</p><button onClick={() => router.refresh()}>Try again</button></div>;
-}
-
-function Skeleton() {
-  return <div className={styles.skeleton} aria-label="Loading device information" role="status"><span /><span /></div>;
 }
 
 function useRead<T>(read: (signal: AbortSignal) => Promise<T>) {
@@ -93,18 +90,16 @@ export function DeviceControl({ parentId, childrenList }: { parentId: string; ch
       router.replace(role === 'guest' ? ROUTES.authLogin : role === 'child' ? ROUTES.kidsDownload : ROUTES.profile);
     }
   }, [initialized, authorized, role, router]);
-  if (!initialized || !authorized) return <Skeleton />;
+  if (!initialized || !authorized) return <PendingDashboard />;
   return <div className={styles.dashboard}>
-    <header className={styles.hero}>
-      <div className={styles.heroIcon}><ShieldCheck size={32} strokeWidth={1.6} /></div>
-      <h1>Device Control</h1>
+    <DeviceHeader>
       {child && <label className={styles.childSelect}>
         <FamilyAvatar name={child.display_name} index={childrenList.indexOf(child)} />
         <span>Child<select value={childId} onChange={event => setChildId(event.target.value)}>
           {childrenList.map(entry => <option key={entry.id} value={entry.id}>{entry.display_name}</option>)}
         </select></span>
       </label>}
-    </header>
+    </DeviceHeader>
     {offline && <p role="status" className={styles.notice}>This browser is offline. Reconnect to refresh device information or save changes.</p>}
     {child ? <ChildDevices key={child.id} child={child} offline={offline} /> :
       <div className={styles.empty}><Smartphone /><h2>Add a child to get started</h2><p>Each child has their own linked devices and settings.</p><Link href="/profile">Manage children <ArrowRight size={15} /></Link></div>}
@@ -156,14 +151,11 @@ function ChildDevices({ child, offline }: { child: Child; offline: boolean }) {
   const devices = data?.devices ?? [];
   const device = devices.find(entry => entry.id === selectedId) ?? devices[0];
   return <>
-    <div className={styles.toolbar}>
-      <div className={styles.deviceSelect}><Smartphone size={24} /><label>Linked device
-        {device ? <select value={device.id} onChange={e => setSelectedId(e.target.value)}>
-          {devices.map(entry => <option key={entry.id} value={entry.id}>{entry.name}</option>)}
-        </select> : <strong>{data ? 'No devices linked' : 'Loading devices…'}</strong>}
-      </label></div>
-      <button className={styles.primary} disabled={offline} onClick={() => setPairing(true)}><Plus size={17} /> Link device</button>
-    </div>
+    <DeviceToolbar onLink={offline ? undefined : () => setPairing(true)}>
+      {device ? <select value={device.id} onChange={e => setSelectedId(e.target.value)}>
+        {devices.map(entry => <option key={entry.id} value={entry.id}>{entry.name}</option>)}
+      </select> : <strong>{data ? 'No devices linked' : 'Loading devices…'}</strong>}
+    </DeviceToolbar>
     {error && <ReadError message={error} retry={refreshAll} />}
     {!data && !error && <Skeleton />}
     {data && !device && <div className={styles.empty}><Smartphone size={32} /><h2>Link {child.display_name}’s first device</h2>

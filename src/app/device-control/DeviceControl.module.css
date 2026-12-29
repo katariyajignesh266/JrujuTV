@@ -32,6 +32,7 @@
 .childSelect > span:last-child { min-width: 0; display: grid; font-size: .75rem; color: #e4cccb; }
 .childSelect select { min-height: 36px; max-width: 100%; background: transparent; color: #fff9f2; font-size: .97rem; font-weight: 650; }
 .childSelect option { background: var(--family-panel); color: var(--family-ink); }
+.childPlaceholder { width: 140px; height: 14px; margin-block: 11px; border-radius: 8px; background: #fff7ef30; }
 .toolbar, .deviceTitle, .statusLine, .buttons, .inline, .filters, .row { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
 .toolbar { justify-content: space-between; padding: 15px clamp(14px, 3.6vw, 36px); border: 1px solid var(--family-line); border-top: none; border-radius: 0 0 20px 20px; background: var(--family-panel); }
 .deviceSelect { display: flex; align-items: center; min-width: 0; max-width: 100%; gap: 10px; color: var(--family-accent); }
