@@ -1,0 +1,28 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 146 110" fill="none">
+  <defs>
+    <linearGradient id="bell" x1=".1" y1="0" x2=".85" y2="1">
+      <stop stop-color="#FF9964"/>
+      <stop offset=".54" stop-color="#F95538"/>
+      <stop offset="1" stop-color="#CA282A"/>
+    </linearGradient>
+    <linearGradient id="gold" x2=".55" y2="1">
+      <stop stop-color="#FFDE68"/>
+      <stop offset="1" stop-color="#F58316"/>
+    </linearGradient>
+  </defs>
+  <circle cx="73" cy="53" r="48" fill="#FFA854" opacity=".18"/>
+  <ellipse cx="73" cy="101" rx="33" ry="3" fill="#AE4931" opacity=".16"/>
+  <path d="M22 20q1 9 10 10-9 1-10 10-1-9-10-10 9-1 10-10M120 8q1 11 11 12-10 1-11 12-1-11-11-12 10-1 11-12" fill="#FFAF29"/>
+  <circle cx="33" cy="83" r="3" fill="#FF9B42"/>
+  <circle cx="15" cy="64" r="2.5" fill="#FA6E4A"/>
+  <circle cx="130" cy="54" r="3" fill="#FF8850"/>
+  <g transform="rotate(-14 73 55)">
+    <circle cx="73" cy="25" r="7" stroke="url(#gold)" stroke-width="5"/>
+    <circle cx="73" cy="74" r="11" fill="url(#gold)"/>
+    <path d="M49 47a24 24 0 0 1 48 0c0 12 3 14 7 19 3 4 1 9-4 9H46c-5 0-7-5-4-9 4-5 7-7 7-19" fill="url(#bell)"/>
+    <path d="M56 48q1-12 13-17" stroke="#FFBE91" stroke-linecap="round" stroke-width="4"/>
+    <path d="M42 67q0 4 5 4h52q5 0 5-4 4 9-6 9H48q-10 0-6-9" fill="#BD2826"/>
+  </g>
+  <circle cx="99" cy="78" r="16" fill="#289577" stroke="#FFF7EC" stroke-width="3"/>
+  <path d="m92 78 5 5 9-10" stroke="white" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"/>
+</svg>

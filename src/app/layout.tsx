@@ -9,6 +9,7 @@ import { DesktopHeader } from '@/components/layout/DesktopHeader';
 import { MobileHeader } from '@/components/layout/MobileHeader';
 import { ParentChannelsProvider } from '@/components/channels/ParentChannelsProvider';
 import { ChannelSearchDialog } from '@/components/shared/SearchBar';
+import { NotificationPanel } from '@/components/shared/NotificationBell';
 import { BottomNavBar } from '@/components/layout/BottomNavBar';
 import { SidebarDrawer } from '@/components/layout/SidebarDrawer';
 import { ScrollToTop } from '@/components/layout/ScrollToTop';
@@ -115,6 +116,7 @@ export default function RootLayout({
               <MobileHeader />
               <DesktopHeader />
               <ChannelSearchDialog />
+              <NotificationPanel />
 
               {/* Sidebar (desktop only) */}
               <SidebarDrawer />
